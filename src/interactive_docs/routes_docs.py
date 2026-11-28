@@ -145,6 +145,22 @@ def get_metrics(doc: str = ""):
     return storage._metrics_summary(doc).model_dump()
 
 
+@router.get("/api/metrics/cache-creation-series")
+def get_cache_creation_series(doc: str = "", agent_id: str = ""):
+    # One agent card's own per-minute cache-creation chart (ADR 0032's
+    # TokenUsageSource, extended for a time series rather than one summed
+    # scalar). agent_id IS the VictoriaMetrics `session.id` label value
+    # (ADR 0011) -- no separate resolution step needed. Read-only,
+    # best-effort: an unreachable/unconfigured backend returns an empty
+    # series, same as every other OTel-sourced value in this module, never
+    # a 404/500 for what is just "no chart data yet".
+    if storage._load_doc_state(doc) is None:
+        return JSONResponse(status_code=404, content={"error": "unknown doc"})
+    if not agent_id:
+        return JSONResponse(status_code=400, content={"error": "cache-creation-series needs agent_id"})
+    return {"agent_id": agent_id, "points": storage._cache_creation_series(agent_id)}
+
+
 @router.post("/api/docs/archive")
 def archive_doc(body: ArchiveDocRequest):
     doc = body.doc

@@ -45,6 +45,18 @@ class TokenUsage:
         }
 
 
+@dataclass
+class TimeSeriesPoint:
+    """One `(ts, value)` sample of a time series, e.g. one minute's
+    cache-creation token increase for a single session."""
+
+    ts: float
+    value: float
+
+    def as_dict(self) -> dict[str, float]:
+        return {"ts": self.ts, "value": self.value}
+
+
 class TokenUsageSource(Protocol):
     def usage_for_session(
         self, session_id: str, start: datetime, end: datetime
@@ -52,6 +64,15 @@ class TokenUsageSource(Protocol):
         """Token usage for `session_id` between `start` and `end`, or None
         if the source has nothing for that session/window -- treated by
         every caller the same as "tokens unknown", not an error."""
+        ...
+
+    def cache_creation_series(
+        self, session_id: str, start: datetime, end: datetime, step_seconds: int = 60
+    ) -> list[TimeSeriesPoint]:
+        """Per-minute cache-creation token usage for `session_id` between
+        `start` and `end`, for charting -- unlike `usage_for_session`, this
+        is a series, not one summed scalar. Empty list (not an error) if the
+        source has nothing for that session/window."""
         ...
 
 
@@ -122,3 +143,39 @@ class OTelTokenUsageSource:
             return float(result[0]["value"][1])
         except (KeyError, IndexError, ValueError, TypeError):
             return None
+
+    def cache_creation_series(
+        self, session_id: str, start: datetime, end: datetime, step_seconds: int = 60
+    ) -> list[TimeSeriesPoint]:
+        # `query_source="main"` (unlike `_sum_increase` above, which has no
+        # such filter) excludes a session's own sub-agent calls from this
+        # per-minute chart -- confirmed against a live VictoriaMetrics
+        # instance as the shape the "statystyki" dashboard chart wants.
+        query = (
+            "increase(claude_code.token.usage"
+            f'{{session.id="{session_id}",query_source="main",type="cacheCreation"}}[1m])'
+        )
+        params = urllib.parse.urlencode(
+            {
+                "query": query,
+                "start": f"{start.timestamp():.6f}",
+                "end": f"{end.timestamp():.6f}",
+                "step": f"{step_seconds}s",
+            }
+        )
+        url = f"{self._base_url}/api/v1/query_range?{params}"
+        try:
+            # See `_sum_increase`'s own comment: VictoriaMetrics is local,
+            # never routed through this environment's own proxy.
+            with _no_proxy_opener().open(url, timeout=self._timeout) as resp:
+                payload = json.loads(resp.read())
+        except (OSError, urllib.error.URLError, ValueError):
+            return []
+        result = ((payload.get("data") or {}).get("result")) or []
+        if not result:
+            return []
+        try:
+            values = result[0]["values"]
+            return [TimeSeriesPoint(ts=float(ts), value=float(value)) for ts, value in values]
+        except (KeyError, IndexError, ValueError, TypeError):
+            return []

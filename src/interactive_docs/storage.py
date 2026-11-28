@@ -12,7 +12,7 @@ import os
 import re
 import threading
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -403,6 +403,20 @@ def _token_usage_source() -> TokenUsageSource | None:
     if base_url is None:
         return None
     return OTelTokenUsageSource(base_url)
+
+
+def _cache_creation_series(agent_id: str, window_minutes: int = 60) -> list[dict[str, float]]:
+    # Backs GET /api/metrics/cache-creation-series: per-minute cache-creation
+    # token usage for one agent card's own agent_id (== VictoriaMetrics
+    # `session.id`, ADR 0011), over a fixed trailing window. Same
+    # best-effort treatment as `_token_usage_source` itself -- no configured
+    # or reachable backend just means an empty series, never an error.
+    source = _token_usage_source()
+    if source is None:
+        return []
+    end = datetime.now(timezone.utc)
+    start = end - timedelta(minutes=window_minutes)
+    return [point.as_dict() for point in source.cache_creation_series(agent_id, start, end)]
 
 
 def _record_api_reply_metric(doc: str, state: DocState, agent_id: str | None) -> None:
