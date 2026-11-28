@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- interactive-doc template version: 40 (2026-11-28). Bump this whenever this file's
+<!-- interactive-doc template version: 41 (2026-11-28). Bump this whenever this file's
      behavior changes (new render function, new state.json field it understands, a fix
      like runScripts). A doc's own copy keeps whatever number it was copied at -- if a
      doc's copy reports a lower number than this file's current one, its copy is behind
@@ -578,7 +578,16 @@ mdRenderer.code = function (code, infostring) {
 marked.setOptions({ renderer: mdRenderer });
 
 function renderMarkdown(text) {
-  return marked.parse(text || "");
+  const html = marked.parse(text || "");
+  // An unclosed <script>/<style>/<textarea>/<title> in plain conversational text (not meant
+  // as markup) puts the HTML parser into that tag's raw-text mode for the rest of the string,
+  // silently discarding everything after it with no visible error when this is set via
+  // innerHTML in bubble() -- fall back to escaped plain text rather than lose the tail.
+  const RAWTEXT_OPEN = /<\s*(script|style|textarea|title)\b/gi;
+  const RAWTEXT_CLOSE = /<\/\s*(script|style|textarea|title)\s*>/gi;
+  const opens = (html.match(RAWTEXT_OPEN) || []).length;
+  const closes = (html.match(RAWTEXT_CLOSE) || []).length;
+  return opens === closes ? html : escapeHtml(text || "");
 }
 
 function bubble(entry, who, accent, targetId) {
