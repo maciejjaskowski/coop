@@ -472,6 +472,20 @@
      when oldText/newText differ only in a trailing newline (all real line
      content identical) by stripping a single trailing \n from both sides
      before calling Diff.diffLines(). -->
+     v44 adds a per-agent cache-creation-tokens sparkline to each #toc-metrics
+     row, sourced from the new GET /api/metrics/cache-creation-series?doc=
+     <slug>&agent_id=<id> endpoint (ADR 0042) -- a trailing 1-hour window of
+     already-increase()'d per-minute values, one small inline SVG line per
+     agent via d3's own already-loaded <script> tag (no new dependency).
+     renderTocMetrics() now also emits an empty `.cache-spark` placeholder div
+     per row (located by its `data-agent-id`, not a generated DOM id, since
+     agent ids aren't guaranteed CSS-id-safe); pollMetrics() fires one
+     cache-creation-series fetch per agent right after each render, on the
+     same 5-minute cadence as the rest of the widget rather than its own
+     timer, since it lives inside the same box. An empty `points: []` (no
+     VictoriaMetrics data, not an error, per the endpoint's own contract)
+     renders as "no data" text, never a failure state. -->
+
 
 <meta charset="UTF-8">
 <title>{{DOC_TITLE}}</title>
@@ -2360,9 +2374,14 @@ function tocMetricsAgentHtml(agentId, info) {
     ? `<span class="text-rose-500" title="${errCount} metrics collection error(s) for this agent">⚠</span>`
     : "";
   return `
-    <div class="flex items-center justify-between gap-1 py-0.5">
-      <span class="truncate text-slate-500" title="${escapeHtml(agentId)}">${escapeHtml(agentId)}</span>
-      <span class="shrink-0 text-slate-700 whitespace-nowrap">${ack}/${final} · ${tokens}tok ${errBadge}</span>
+    <div class="py-0.5">
+      <div class="flex items-center justify-between gap-1">
+        <span class="truncate text-slate-500" title="${escapeHtml(agentId)}">${escapeHtml(agentId)}</span>
+        <span class="shrink-0 text-slate-700 whitespace-nowrap">${ack}/${final} · ${tokens}tok ${errBadge}</span>
+      </div>
+      <div class="cache-spark flex items-center justify-end h-3.5 mt-0.5" data-agent-id="${escapeHtml(agentId)}">
+        <span class="text-slate-300 text-[9px]">…</span>
+      </div>
     </div>`;
 }
 
@@ -2370,13 +2389,68 @@ function renderTocMetrics(metrics) {
   const box = document.getElementById("toc-metrics");
   if (!box) return;
   const agents = (metrics && metrics.agents) || {};
-  const header = `<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Metrics <span class="font-normal normal-case text-slate-400">(ack/final · tokens)</span></div>`;
+  const header = `<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Metrics <span class="font-normal normal-case text-slate-400">(ack/final · tokens · cache writes/min)</span></div>`;
   if (!Object.keys(agents).length) {
     box.innerHTML = `${header}<div class="text-[10px] text-slate-400 mt-1">No metrics yet.</div>`;
     return;
   }
   const rows = Object.entries(agents).map(([id, info]) => tocMetricsAgentHtml(id, info)).join("");
   box.innerHTML = `${header}${rows}`;
+}
+
+// v44: cache-creation-tokens sparkline per agent, sourced from
+// GET /api/metrics/cache-creation-series?doc=<slug>&agent_id=<id> (ADR 0042).
+// points[].value is already increase()'d per ~1-minute bucket over a fixed
+// trailing 1-hour window -- plotted as-is, no re-diffing.
+function findCacheSparkEl(agentId) {
+  const box = document.getElementById("toc-metrics");
+  if (!box) return null;
+  return Array.from(box.querySelectorAll(".cache-spark")).find(el => el.dataset.agentId === agentId) || null;
+}
+
+function renderCacheCreationSparkline(agentId, points) {
+  const el = findCacheSparkEl(agentId);
+  if (!el) return;
+  if (!points.length) {
+    el.innerHTML = `<span class="text-slate-300 text-[9px]">no cache data</span>`;
+    return;
+  }
+  const width = 56, height = 14;
+  const latest = points[points.length - 1].value;
+  const latestLabel = `Cache creation, last hour — latest ${formatTokens(Math.round(latest))} tok/min`;
+  if (points.length === 1) {
+    el.innerHTML = `
+      <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+        <title>${escapeHtml(latestLabel)}</title>
+        <circle cx="${width - 2}" cy="${height / 2}" r="1.5" fill="#257de0" />
+      </svg>`;
+    return;
+  }
+  const maxV = Math.max(...points.map(p => p.value), 0.0001);
+  const xScale = d3.scaleLinear().domain([0, points.length - 1]).range([0, width]);
+  const yScale = d3.scaleLinear().domain([0, maxV]).range([height - 1, 1]);
+  const line = d3.line()
+    .x((p, i) => xScale(i))
+    .y(p => yScale(p.value))
+    .curve(d3.curveMonotoneX);
+  el.innerHTML = `
+    <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" class="overflow-visible">
+      <title>${escapeHtml(latestLabel)}</title>
+      <path d="${line(points)}" fill="none" stroke="#257de0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>`;
+}
+
+async function pollCacheCreationSparklines(agentIds) {
+  agentIds.forEach(async (agentId) => {
+    try {
+      const res = await fetch(`/api/metrics/cache-creation-series?doc=${encodeURIComponent(DOC_SLUG)}&agent_id=${encodeURIComponent(agentId)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      renderCacheCreationSparkline(agentId, data.points || []);
+    } catch (e) {
+      // transient fetch failure -- leave this agent's sparkline showing whatever it last had
+    }
+  });
 }
 
 // Matches ADR 0027's cron cadence -- collect_metrics.py only updates every
@@ -2386,7 +2460,11 @@ const METRICS_POLL_MS = 5 * 60 * 1000;
 async function pollMetrics() {
   try {
     const res = await fetch(`/api/metrics?doc=${encodeURIComponent(DOC_SLUG)}`);
-    if (res.ok) renderTocMetrics(await res.json());
+    if (res.ok) {
+      const data = await res.json();
+      renderTocMetrics(data);
+      pollCacheCreationSparklines(Object.keys((data && data.agents) || {}));
+    }
   } catch (e) {
     // transient fetch failure -- leave the widget showing whatever it last had
   } finally {
