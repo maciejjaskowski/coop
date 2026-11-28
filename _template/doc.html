@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- interactive-doc template version: 38 (2026-11-27). Bump this whenever this file's
+<!-- interactive-doc template version: 39 (2026-11-28). Bump this whenever this file's
      behavior changes (new render function, new state.json field it understands, a fix
      like runScripts). A doc's own copy keeps whatever number it was copied at -- if a
      doc's copy reports a lower number than this file's current one, its copy is behind
@@ -420,7 +420,23 @@
      existing #doc-group badge toggle, so it refreshes on the same poll()
      cadence as everything else; hidden entirely when the list is empty,
      matching how #doc-group already hides itself when a doc has no group.
-     No server.py change needed. -->
+     No server.py change needed.
+     v39 adds a per-doc "tasks" widget (#toc-tasks, just under #toc-metrics
+     in #toc-panel) -- GET /api/tasks?doc=<slug> returns this doc's own
+     [{id, name, status, source_doc, created_ts, updated_ts}, ...], polled on
+     its own 5s setTimeout+fetch loop (pollTasks()/TASKS_POLL_MS), same
+     independent-of-poll()'s-2.5s-cycle pattern pollMetrics()/pollNotes()
+     already use. renderTasksWidget() shows a client-side-computed
+     "N new · N in-progress · N review · N done" summary (taskStatusCountsHtml(),
+     no separate endpoint) above the list; each row (taskRowHtml()) shows a
+     small status badge (taskStatusBadge(), reusing the same chip markup
+     convention as tocEntryMetaHtml()'s tag/status chips) plus a "✓ done"
+     button on anything not already "done". completeTask(id) removes the row
+     optimistically (ADR 0017's optimistic-echo convention, same as
+     clearAwaitingUserInput()) before POSTing /api/tasks/<id>/complete; a
+     failed POST self-corrects on the next pollTasks() cycle instead of
+     needing its own rollback path. No server.py change in this file --
+     /api/tasks and /api/tasks/<id>/complete are the backend teammate's. -->
 
 <meta charset="UTF-8">
 <title>{{DOC_TITLE}}</title>
@@ -439,6 +455,7 @@
 <div id="toc-panel" class="hidden xl:flex flex-col fixed left-4 top-24 w-60 max-h-[calc(100vh-7rem)] gap-2 z-10">
   <nav id="toc" class="min-h-0 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-sm"></nav>
   <div id="toc-metrics" class="shrink-0 bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-xs"></div>
+  <div id="toc-tasks" class="shrink-0 bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-xs"></div>
 </div>
 <div class="max-w-6xl mx-auto px-6 py-10">
   <header class="border-b border-slate-200 pb-6 mb-8">
@@ -2246,6 +2263,94 @@ async function pollMetrics() {
   }
 }
 
+// Per-doc "tasks" widget (sits under #toc-metrics in #toc-panel). Independent
+// of poll()'s 2.5s state cycle and of pollMetrics()'s 5-minute cycle -- this
+// is GET /api/tasks?doc=<slug>, its own small list of {id, name, status,
+// source_doc, created_ts, updated_ts} objects, polled on its own timer the
+// same way pollMetrics()/pollNotes() already do (plain setTimeout+fetch, no
+// shared poll loop). A lower-priority cadence than the 2.5s state poll is
+// fine here since nothing else on the page depends on a task's status
+// changing promptly.
+const TASKS_POLL_MS = 5000;
+let lastTasks = [];
+
+const TASK_STATUS = {
+  "new":          { label: "New",          cls: "bg-slate-100 text-slate-600" },
+  "in-progress":  { label: "In progress",  cls: "bg-indigo-100 text-indigo-800" },
+  "review":       { label: "Review",       cls: "bg-amber-100 text-amber-800" },
+  "done":         { label: "Done",         cls: "bg-emerald-100 text-emerald-800" },
+};
+
+function taskStatusBadge(status) {
+  const m = TASK_STATUS[status] || { label: status, cls: "bg-slate-100 text-slate-600" };
+  return `<span class="inline-block px-1.5 py-0 rounded-full text-[9px] font-semibold whitespace-nowrap ${m.cls}">${escapeHtml(m.label)}</span>`;
+}
+
+// Small "N new · N in-progress · N review · N done" summary, computed
+// client-side from the same polled list -- no separate endpoint for this.
+function taskStatusCountsHtml(tasks) {
+  const order = ["new", "in-progress", "review", "done"];
+  const counts = order.reduce((acc, s) => { acc[s] = 0; return acc; }, {});
+  tasks.forEach(t => { if (t.status in counts) counts[t.status]++; });
+  const label = s => (TASK_STATUS[s] || {}).label || s;
+  return order.map(s => `${counts[s]} ${label(s).toLowerCase()}`).join(" · ");
+}
+
+// A task shows its "✓ done" button only while it's "review" or earlier
+// (new/in-progress) -- i.e. anything not already "done" -- since showing it
+// for new/in-progress too is simpler than gating strictly on "review" and
+// the user still gets the key case: a task awaiting their sign-off.
+function taskRowHtml(t) {
+  const doneBtn = t.status !== "done"
+    ? `<button type="button" class="shrink-0 text-emerald-600 hover:text-emerald-800 text-[10px] font-semibold" onclick="completeTask('${t.id}')">&#10003; done</button>`
+    : "";
+  return `
+    <li class="flex items-center justify-between gap-1 py-0.5" data-task-id="${t.id}">
+      <span class="flex items-center gap-1 min-w-0">
+        ${taskStatusBadge(t.status)}
+        <span class="truncate text-slate-700" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</span>
+      </span>
+      ${doneBtn}
+    </li>`;
+}
+
+function renderTasksWidget(tasks) {
+  const box = document.getElementById("toc-tasks");
+  if (!box) return;
+  const header = `<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Tasks</div>`;
+  if (!tasks.length) {
+    box.innerHTML = `${header}<div class="text-[10px] text-slate-400 mt-1">No tasks yet.</div>`;
+    return;
+  }
+  const counts = `<div class="text-[10px] text-slate-400 mt-0.5 mb-1">${escapeHtml(taskStatusCountsHtml(tasks))}</div>`;
+  const rows = `<ul class="space-y-0.5">${tasks.map(taskRowHtml).join("")}</ul>`;
+  box.innerHTML = `${header}${counts}${rows}`;
+}
+
+async function pollTasks() {
+  try {
+    const res = await fetch(`/api/tasks?doc=${encodeURIComponent(DOC_SLUG)}`);
+    if (res.ok) {
+      lastTasks = await res.json();
+      renderTasksWidget(lastTasks);
+    }
+  } catch (e) {
+    // transient fetch failure -- leave the widget showing whatever it last had
+  } finally {
+    setTimeout(pollTasks, TASKS_POLL_MS);
+  }
+}
+
+// Optimistic update (same pattern as clearAwaitingUserInput()/submitTags():
+// ADR 0017's optimistic-echo convention) -- removes the row immediately
+// rather than waiting for the next pollTasks() cycle to confirm it server-
+// side. If the POST fails, the next pollTasks() reconciles by re-adding it.
+async function completeTask(id) {
+  lastTasks = lastTasks.filter(t => t.id !== id);
+  renderTasksWidget(lastTasks);
+  await fetch(`/api/tasks/${encodeURIComponent(id)}/complete`, { method: "POST" });
+}
+
 // Picks which implementation_status to show as a ToC entry's one status
 // chip. Unlike tags (section-only, see tagChipsOrPending()), storage.py's
 // own _work_status_counts() comment says implementation_status "lives on
@@ -2717,6 +2822,7 @@ document.getElementById("add-column-right").addEventListener("click", () => addC
 poll();
 pollMetrics();
 pollNotes();
+pollTasks();
 </script>
 </body>
 </html>
