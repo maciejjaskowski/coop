@@ -217,6 +217,84 @@ class NoteEntry(BaseModel):
     updated_ts: str
 
 
+TASK_AGENT_STATUSES = ("new", "in-progress", "review")
+TASK_STATUSES = TASK_AGENT_STATUSES + ("done",)
+
+
+class TaskEntry(BaseModel):
+    """One entry in a doc's own tasks.json (ADR 0039) -- a unit of work the
+    agent recognizes needs doing while working a doc thread. `status` moves
+    new -> in-progress -> review exclusively through agent-facing endpoints
+    (`POST /api/tasks`, `POST /api/tasks/{id}/status`); only
+    `POST /api/tasks/{id}/complete` (browser-only) may ever set it to
+    `done` -- see routes_tasks.py for the enforcement, this model itself
+    doesn't restrict the value so a round-trip through disk never fails
+    validation.
+    """
+
+    model_config = ConfigDict(extra="allow")
+    id: str
+    name: str
+    status: str = "new"
+    source_doc: str
+    created_ts: str
+    updated_ts: str
+
+
+class TaskDoneLine(BaseModel):
+    """The "task_done" control line appended to comments.jsonl by
+    `POST /api/tasks/{id}/complete` (ADR 0039) -- mirrors StopListeningLine's
+    shape/tagging convention (including `template_version`, ADR 0038) so an
+    already-running agent session discovers the status change through its
+    existing `tail -F` watch on that doc's comments.jsonl, with no extra
+    polling.
+    """
+
+    model_config = ConfigDict(extra="allow")
+    type: str = "task_done"
+    doc: str
+    task_id: str
+    id: str
+    ts: str
+    template_version: int | None = None
+
+
+class CreateTaskRequest(BaseModel):
+    """Body for POST /api/tasks (ADR 0039) -- agent-initiated task creation.
+    `id`/`status` (always "new")/`created_ts`/`updated_ts` are always
+    server-generated, never caller-supplied, same convention as
+    PostSectionRequest. `agent_id` is accepted for parity with the other
+    agent-initiated endpoints but is not currently used to record metrics
+    (task creation isn't a reply to a comment, so ADR 0031's latency-from-
+    comment measurement doesn't apply).
+    """
+
+    doc: str | None = None
+    name: str | None = None
+    agent_id: str | None = None
+
+
+class SetTaskStatusRequest(BaseModel):
+    """Body for POST /api/tasks/{id}/status (ADR 0039) -- agent-facing status
+    transition. `status` must be one of TASK_AGENT_STATUSES
+    ("new"/"in-progress"/"review"); a caller that sends "done" here is
+    rejected with 400 -- only `POST /api/tasks/{id}/complete` may set that
+    value.
+    """
+
+    doc: str | None = None
+    status: str | None = None
+
+
+class CompleteTaskRequest(BaseModel):
+    """Body for POST /api/tasks/{id}/complete (ADR 0039) -- the only route
+    that may ever set a task's status to "done". Browser-initiated only, same
+    family as PutNoteRequest/ClearAwaitingRequest.
+    """
+
+    doc: str | None = None
+
+
 class GroupEvent(BaseModel):
     """One line in a group's events.jsonl."""
 

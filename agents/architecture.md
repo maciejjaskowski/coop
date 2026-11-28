@@ -39,3 +39,4 @@ Index of technical decisions made building the interactive-doc hub, following
 36. [A doc's `shared_note` is the structural inverse of `notes.json`: the agent must always read it, but is never notified when it changes](../adr/0036-shared-note-agent-must-read.md) — Accepted by human, Implemented
 37. [Image attachments are uploaded via a dedicated endpoint and stored as plain files, referenced by markdown image syntax](../adr/0037-image-attachments-upload-endpoint.md) — Accepted by human, Being implemented
 38. [`doc.html` is served live from the shared template, tagged with `template_version` in `comments.jsonl`](../adr/0038-live-template-serving-with-version-tagging.md) — Accepted by human, Implemented (supersedes 7, each doc's own copy of `doc.html`)
+39. [A doc's `tasks.json` is written through API endpoints on both sides, not a direct file edit](../adr/0039-tasks-via-api-endpoints.md) — Accepted, Implemented

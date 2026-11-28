@@ -21,6 +21,10 @@ subdirectory of DATA_DIR (see the code/data split note below):
   <DATA_DIR>/<slug>/notes.json     that doc's own user notes (ADR 0034) -- exclusively
                                      browser<->server, structurally never touched by any
                                      agent-facing route (see notes.py's own docstring)
+  <DATA_DIR>/<slug>/tasks.json     that doc's own per-doc task list (ADR 0039) -- the agent
+                                     creates/advances tasks (new/in-progress/review) through
+                                     POST /api/tasks and POST /api/tasks/{id}/status; only the
+                                     browser may set "done", via POST /api/tasks/{id}/complete
   <DATA_DIR>/<slug>/attachments/   uploaded screenshots (ADR 0037), one uuid4-named file
                                      per upload, referenced by markdown image syntax in
                                      whatever comment/section/note text embeds them
@@ -42,8 +46,8 @@ to watch a whole category of docs without knowing each one's slug ahead of time:
                                               listeners.json, but for "watching this group"
 
 See the individual route modules (routes_docs, routes_comments,
-routes_actions, routes_notes, routes_attachments, groups) for the endpoint
-list -- this module only wires them together.
+routes_actions, routes_notes, routes_tasks, routes_attachments, groups) for
+the endpoint list -- this module only wires them together.
 
 All other GET requests serve static files: "/", "/index.html", "/archive",
 "/archive.html" come from CODE_DIR, "/_template/..." is mounted from
@@ -85,6 +89,7 @@ from interactive_docs import (
     routes_comments,
     routes_docs,
     routes_notes,
+    routes_tasks,
     storage,
 )
 
@@ -114,6 +119,7 @@ app.include_router(groups.router)
 app.include_router(routes_comments.router)
 app.include_router(routes_actions.router)
 app.include_router(routes_notes.router)
+app.include_router(routes_tasks.router)
 app.include_router(routes_attachments.router)
 
 # _template/ (doc.html's own CSS/JS-free single-file template) is part of the
