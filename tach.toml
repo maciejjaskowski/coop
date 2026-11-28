@@ -36,6 +36,14 @@ path = "interactive_docs.routes_notes"
 depends_on = ["interactive_docs.models", "interactive_docs.notes"]
 
 [[modules]]
+path = "interactive_docs.tasks"
+depends_on = ["interactive_docs.models", "interactive_docs.storage"]
+
+[[modules]]
+path = "interactive_docs.routes_tasks"
+depends_on = ["interactive_docs.models", "interactive_docs.tasks"]
+
+[[modules]]
 path = "interactive_docs.attachments"
 depends_on = ["interactive_docs.storage"]
 
@@ -53,5 +61,6 @@ depends_on = [
     "interactive_docs.routes_comments",
     "interactive_docs.routes_actions",
     "interactive_docs.routes_notes",
+    "interactive_docs.routes_tasks",
     "interactive_docs.routes_attachments",
 ]
