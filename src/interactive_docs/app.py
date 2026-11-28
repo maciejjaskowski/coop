@@ -32,9 +32,11 @@ subdirectory of DATA_DIR (see the code/data split note below):
   <DATA_DIR>/<slug>/uploads/       browser-uploaded files (ADR 0037, widened by ADR 0040),
                                      one uuid4-named file per upload, any type, referenced
                                      by markdown syntax in whatever comment/section/note
-                                     text embeds them -- always served with
-                                     Content-Disposition: attachment (ADR 0040), so a
-                                     user upload can never execute/render inline
+                                     text embeds them -- served with Content-Disposition:
+                                     attachment (ADR 0040) unless the file's extension is
+                                     one of the trusted image types
+                                     (attachments.IMAGE_EXTENSIONS), which keep rendering
+                                     inline exactly as before
 
 A "group" is just a label a doc is created with (e.g. "cloudai") -- it does not change
 how comments flow (still one comments.jsonl per doc, as always). What it adds is a way
