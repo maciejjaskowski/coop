@@ -1,7 +1,8 @@
-"""POST /api/attachment (ADR 0037): browser-initiated image upload for
-comments/replies/sections/items/notes composed with a pasted or dropped
-screenshot. This module is the only one that imports attachments.py, same
-single-importer shape routes_notes.py already has for notes.py.
+"""POST /api/attachment (ADR 0037, widened by ADR 0040): browser-initiated
+upload of any file type for comments/replies/sections/items/notes composed
+with a pasted or dropped file. This module is the only one that imports
+attachments.py, same single-importer shape routes_notes.py already has for
+notes.py.
 
 Depends on models.py and attachments.py only -- deliberately not storage.py's
 DocState-reading surface, same reasoning as routes_notes.py: this handler
@@ -31,11 +32,7 @@ async def post_attachment(
         return JSONResponse(status_code=404, content={"error": "unknown doc"})
     data = await file.read()
     try:
-        url = attachments.save_attachment(doc, file.content_type or "", data)
-    except attachments.UnsupportedContentType:
-        return JSONResponse(
-            status_code=415, content={"error": "only image uploads are supported"}
-        )
+        url = attachments.save_attachment(doc, file.filename or "", data)
     except attachments.AttachmentTooLarge:
         return JSONResponse(status_code=413, content={"error": "file too large (max 50MB)"})
     return {"ok": True, "url": url}

@@ -17,7 +17,12 @@ depends_on = ["interactive_docs.models", "interactive_docs.storage"]
 
 [[modules]]
 path = "interactive_docs.routes_docs"
-depends_on = ["interactive_docs.models", "interactive_docs.storage", "interactive_docs.groups"]
+depends_on = [
+    "interactive_docs.models",
+    "interactive_docs.storage",
+    "interactive_docs.groups",
+    "interactive_docs.attachments",
+]
 
 [[modules]]
 path = "interactive_docs.routes_comments"
