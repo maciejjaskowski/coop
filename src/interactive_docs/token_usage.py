@@ -100,8 +100,8 @@ class OTelTokenUsageSource:
         self, session_id: str, token_type: str, end: datetime, range_seconds: int
     ) -> float | None:
         query = (
-            "sum(increase(claude_code_token_usage_tokens_total"
-            f'{{session_id="{session_id}",type="{token_type}"}}[{range_seconds}s]))'
+            "sum(increase(claude_code.token.usage"
+            f'{{session.id="{session_id}",type="{token_type}"}}[{range_seconds}s]))'
         )
         params = urllib.parse.urlencode({"query": query, "time": f"{end.timestamp():.6f}"})
         url = f"{self._base_url}/api/v1/query?{params}"
