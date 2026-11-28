@@ -1,0 +1,57 @@
+source_roots = ["src"]
+exclude = ["tests", "scripts", ".venv", "**/__pycache__"]
+
+[[modules]]
+path = "interactive_docs.models"
+
+[[modules]]
+path = "interactive_docs.token_usage"
+
+[[modules]]
+path = "interactive_docs.storage"
+depends_on = ["interactive_docs.models", "interactive_docs.token_usage"]
+
+[[modules]]
+path = "interactive_docs.groups"
+depends_on = ["interactive_docs.models", "interactive_docs.storage"]
+
+[[modules]]
+path = "interactive_docs.routes_docs"
+depends_on = ["interactive_docs.models", "interactive_docs.storage", "interactive_docs.groups"]
+
+[[modules]]
+path = "interactive_docs.routes_comments"
+depends_on = ["interactive_docs.models", "interactive_docs.storage", "interactive_docs.groups"]
+
+[[modules]]
+path = "interactive_docs.routes_actions"
+depends_on = ["interactive_docs.models", "interactive_docs.storage", "interactive_docs.groups"]
+
+[[modules]]
+path = "interactive_docs.notes"
+depends_on = ["interactive_docs.models", "interactive_docs.storage"]
+
+[[modules]]
+path = "interactive_docs.routes_notes"
+depends_on = ["interactive_docs.models", "interactive_docs.notes"]
+
+[[modules]]
+path = "interactive_docs.attachments"
+depends_on = ["interactive_docs.storage"]
+
+[[modules]]
+path = "interactive_docs.routes_attachments"
+depends_on = ["interactive_docs.models", "interactive_docs.attachments"]
+
+[[modules]]
+path = "interactive_docs.app"
+depends_on = [
+    "interactive_docs.models",
+    "interactive_docs.storage",
+    "interactive_docs.groups",
+    "interactive_docs.routes_docs",
+    "interactive_docs.routes_comments",
+    "interactive_docs.routes_actions",
+    "interactive_docs.routes_notes",
+    "interactive_docs.routes_attachments",
+]

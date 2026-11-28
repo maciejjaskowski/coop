@@ -1,0 +1,2722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- interactive-doc template version: 38 (2026-11-27). Bump this whenever this file's
+     behavior changes (new render function, new state.json field it understands, a fix
+     like runScripts). A doc's own copy keeps whatever number it was copied at -- if a
+     doc's copy reports a lower number than this file's current one, its copy is behind
+     and may be missing something (e.g. v10's fix to how a ```mermaid block is found --
+     v9's regex-based version broke if the diagram itself contained a literal ``` ) and
+     is a candidate to re-copy-and-re-patch, not to trust as-is. This file (the code
+     itself: function bodies, their comments) is the authoritative description of what
+     a document can do -- SKILL.md's prose is a pointer into here, not a second copy of it.
+     v12 ports the pendingComments optimistic-echo feature from the sse doc's v10 copy
+     (your own comment shows immediately on submit, with an amber "sent, waiting to be
+     read" treatment, instead of waiting for Claude's reaction and the next poll) -- v11
+     had dropped it while adding the unrelated tags feature. v12 also extends the same
+     optimistic-pending pattern to tag edits (pendingTags/tagChipsOrPending/
+     purgeConfirmedTags), so a tag save echoes immediately too, in the same style.
+     v13 adds "actions": small per-section buttons, fetched from GET /api/actions?doc=
+     (server-merged template+group+doc scopes, server.py is the single source of truth
+     for template defaults too -- this file does not hardcode them), that each insert a
+     predefined text as a normal comment via the *same* submitComment() used for manual
+     typing (no parallel submission path, same optimistic pending-echo). A per-section
+     "+ new action" prompt() flow creates a doc-scoped action via POST /api/actions, and
+     a "promote" link next to each doc-scoped action copies it to the doc's group via
+     POST /api/actions/promote. This is a separate mechanism from tags; no tag code
+     touched.
+     v14 added an "✎ edit" link next to a doc-scoped action's existing "↑promote" link
+     (same `a.scope === "doc"` condition -- a template/group-inherited action was still
+     not directly editable from here, only promotable-from or re-created fresh).
+     editAction() mirrors addNewAction()'s two-sequential-prompt() UI exactly, just
+     pre-filled with the action's current label/text (read from lastActions) instead of
+     starting blank, and re-POSTs to the same /api/actions with scope "doc" and the
+     *same* id -- server.py's _upsert_action() already replaces by id wholesale (drops
+     the old entry, appends the new one), so this overwrites in place rather than
+     duplicating; no server.py change was needed for this.
+     v15 drops the `a.scope === "doc"` condition from the "✎ edit" link only (promote
+     keeps it) -- edit is now shown on every action, including template- and
+     group-scope defaults. editAction()'s POST body was already unconditionally
+     `{scope: "doc", doc: DOC_SLUG, id, label, text}` (it never read the original
+     action's scope), so no JS logic changed there, only when the link renders. The
+     effect: editing an inherited default creates (first edit) or updates (later
+     edits) a doc-scoped entry with the same id, which server.py's merge precedence
+     (doc > group > template, _merged_actions()) prefers for this doc only -- the
+     shared template/group original is never written to, so other docs keep seeing
+     it unchanged. No server.py change was needed.
+     v16 replaces addNewAction()'s and editAction()'s separate prompt()-based flows
+     with one shared inline form (actionFormHtml(), rendered by actionsHtml() right
+     under the button row the same place commentBlock()'s own comment textarea sits
+     inline under a section, not a prompt()/modal/overlay) -- addNewAction() opens it
+     blank, editAction() opens it pre-filled from lastActions, both via a single
+     openActionForm module variable (at most one form open doc-wide; opening a new
+     one implicitly replaces whatever was open elsewhere) folded into datumKey() so
+     opening/closing re-renders only the affected section without disturbing
+     in-progress typing on a poll() tick. The text field gets a live markdown preview
+     via renderMarkdown() -- the exact same renderer a comment bubble's text already
+     goes through (see bubble()), not a second implementation. Closing via Cancel
+     (closeActionForm(targetId, true)) compares the live fields against the form's
+     data-orig-label/data-orig-text and only confirm()s if they actually changed; a
+     successful Save (submitActionForm()) closes without asking, since nothing is
+     being discarded. Still POSTs to the same /api/actions with scope "doc" and
+     (for edits) the same existing id -- server.py's _upsert_action() upsert-by-id
+     behavior needed no changes for this.
+     v17 ports the column layout + drag-and-drop section-reordering feature from
+     the "layout" doc's own older (v10) copy, which had developed it independently
+     of this file's own comments/tags/actions work. #sections (a flat d3 join) is
+     replaced by #columns, one or more named columns (add from the left/right via
+     the two + buttons flanking the row, collapse to a narrow strip, remove --
+     purely local presentation state keyed under localStorage's
+     "interactive-doc-layout:<DOC_SLUG>" (LAYOUT_KEY), separate from the existing
+     "interactive-doc-collapse:<DOC_SLUG>" key and never touching state.json). A
+     section is moved between columns, or reordered within one, by dragging its
+     new ⠿ drag-handle (left of the collapse-chevron in sectionHtml()'s summary)
+     -- see buildColumnSkeleton()'s dragover/drop wiring and
+     moveSectionToColumn(). render() now does column bookkeeping (build/update
+     column skeletons, group sections by column via groupSectionsByColumn()) and
+     delegates each column's actual section rendering to renderSectionsInto(),
+     a per-column keyed d3 join -- but still calls *this* file's own (not
+     layout's plainer) sectionHtml() and datumKey(), so every v12-v16 feature
+     (pendingComments optimistic echo, tags, actions/quick-replies, open
+     action-forms) renders exactly as before, just inside a column instead of a
+     flat list. Because columns re-parent DOM nodes on a drag, captureFieldValues()/
+     restoreFieldValues() (also ported from layout, generic over every
+     `textarea, input[type=text]` in a re-rendered wrapper) now also protect an
+     open action-form's in-progress label/text, not just a comment box -- no
+     action-form-specific code was needed for that, the existing generic
+     selector already covers it. The outer page wrapper widened from max-w-4xl
+     to max-w-6xl to give columns room. No server.py change needed.
+     v18 adds a sticky left-side table of contents (#toc, fixed-position,
+     only shown at xl+ widths so it never overlaps the main column on a
+     narrow viewport), requested by the "widok" doc's owner. It lists every
+     top-level section grouped by column (reusing groupSectionsByColumn() and
+     layoutState -- the same data render() already computes, so a drag that
+     moves a section between columns updates the ToC on the very next
+     render() call, no separate poll or listener needed), shows each
+     section's most recent reply timestamp and an unread dot (both derived
+     from data already on the section -- replies[].ts and the existing
+     unreadReplyIds set -- not a new field in state.json or a new /api/
+     call), and scrolls to a section (scrollToSection(), expanding it if
+     collapsed) on click. renderToc() is called at the end of render(), so
+     it's always in sync with whatever render() just drew. No server.py
+     change needed.
+     v19 adds per-column width control (requested by the "szerokosci" doc's
+     owner, who noticed every column shrinks evenly as more are added, with
+     no way to make one deliberately wider). A small toggle button in each
+     column's header (buildColumnSkeleton()'s new .column-width-toggle)
+     cycles that column through narrow/normal/wide (cycleColumnWidth()),
+     stored in layoutState.widths[colId] -- same localStorage-only
+     mechanism as columns/titles/assignment/collapsed/order, never touching
+     state.json. "normal" (the default for any column that's never been
+     toggled, including every column in a doc's layoutState saved before
+     this version existed) reproduces the exact old uniform flex-grow/
+     min-width, so nothing changes visually until a column is explicitly
+     cycled. updateColumnHeader() now sets flex-grow/flex-basis/min-width
+     as inline style per column (COLUMN_WIDTH_SPEC) instead of the old
+     constant `flex-1 min-w-[22rem]` classes applied to every column alike.
+     "wide"'s min-width (34rem, vs. normal's 22rem) is deliberately a larger
+     floor, not just a bigger flex-grow share: the outer #columns row was
+     already `overflow-x-auto`, so once a few columns' min-widths sum past
+     the viewport the row already overflows and scrolls horizontally rather
+     than ever being squeezed thinner -- a wide column reliably pushes the
+     layout past the screen edge instead of only claiming more of whatever
+     slack space happens to be left over. No server.py change needed.
+     v20 fixes a latent bug (present since v17, exposed by v19's uneven
+     per-column widths) where columns both failed to fill the available
+     width AND still triggered an unwanted horizontal scrollbar. Root
+     cause: #columns is itself a flex item of its parent row (the one
+     holding the add-column-left/right buttons), and it never carried its
+     own `flex-1` -- with the default flex-grow:0, it never stretched to
+     claim that row's leftover space, so its own width was instead resolved
+     against an *indefinite* available size. Under that indefinite sizing
+     pass, each `.column` child's `flex-basis: 0%` falls back to its
+     content's own intrinsic width (headings, prose, tables, mermaid
+     SVGs -- whatever happens to be widest in that column) rather than its
+     intended min-width floor, so #columns' own computed width ends up tied
+     to arbitrary section content instead of the real layout budget: often
+     narrower than the full row (leaving visible slack -- "doesn't fill
+     everything") while occasionally wider than the row once some section's
+     content was wide enough (triggering overflow-x-auto's scrollbar
+     regardless). Adding `flex-1` to #columns gives it a *definite* width
+     (the row's own leftover space, a real number, not content-dependent)
+     before its children are laid out, so flex-grow among `.column`s now
+     distributes a real, fixed budget -- filling all available width when
+     everything fits, and only overflowing (by design, see v19) when the
+     columns' own min-width floors genuinely exceed it. No server.py change
+     needed.
+     v21 fixes the add-column-right button becoming unreachable once three
+     or more columns' min-widths overflow the row: it was a plain sibling of
+     #columns *inside* the same `overflow-x-auto` row, so once that row's
+     content outgrew the viewport the button -- being the last flex item,
+     after every column -- scrolled off to the right along with the columns
+     themselves, out of the initially-visible area, with no scroll-hint to
+     suggest it still existed. (There was never a MAX_COLUMNS-style limit
+     anywhere in this file; addColumn() has no capacity check, and the only
+     `columns.length` check, in removeColumn(), only guards against removing
+     the last remaining column.) Fix: the `overflow-x-auto` now wraps only
+     a new plain div around #columns, not the add-column-left/right buttons
+     -- they're ordinary flex siblings of that scrollable wrapper in the
+     outer (non-scrolling) row, so they stay visible at the true left/right
+     edge of the available width regardless of how many columns exist or
+     how wide they are. #columns itself drops the v20 `flex-1`/`min-w-0`
+     classes: it's no longer a flex item of the outer row, just an ordinary
+     block child of the new wrapper div, so it already gets the wrapper's
+     full content width as its `width: auto` default (the normal CSS block
+     box behavior) -- no utility class needed to get the same "definite,
+     non-content-dependent width" v20 had to add explicitly. Columns that
+     still overflow that width (by design, see v19/v20) keep scrolling
+     correctly, since the scrollable wrapper is unchanged in that respect;
+     only the two +buttons move outside of what scrolls. No server.py
+     change needed.
+     v22 adds a tag/work-status counts summary (tocCountsHtml()) to the
+     v18 ToC panel, below "Contents" and above the per-column section list
+     -- requested by the "statystyki" doc's owner, who wanted the same
+     tag_counts/work_status_counts numbers index.html's doc cards already
+     show (GET /api/docs), but visible per-doc while reading that doc
+     itself, not only from the hub's list page. Reuses index.html's
+     docCardHtml() label/color maps and " · "-joined, zero-filtered line
+     format verbatim (two short lines of colored bold counts) instead of
+     inventing a second visual language (e.g. badges) for numbers that
+     already have an established look elsewhere in this app. Reads
+     state.tag_counts/state.work_status_counts -- new fields GET /api/state
+     now includes (routes_docs.py, same storage.py helpers GET /api/docs
+     already calls) -- so no client-side recomputation is needed, and
+     because renderToc() already runs at the end of every render() call
+     (itself driven by poll()'s 2.5s GET /api/state cycle), these counts
+     update live for free, on the same cadence as the rest of the ToC, with
+     no new fetch or timer.
+     v23 replaces v22's aggregate tocCountsHtml() summary line (whole-doc
+     tag_counts/work_status_counts totals at the top of #toc) with per-
+     section display instead, per follow-up feedback from the "statystyki"
+     doc's owner: each ToC entry now shows its OWN section's tags/
+     implementation_status directly (tocEntryMetaHtml()), reading
+     s.tags/s.implementation_status straight off the section object
+     sectionHtml() already renders chips/badges from elsewhere in this
+     file -- no counting or state.tag_counts/work_status_counts read at
+     all anymore, so this needed no GET /api/state change beyond what v22
+     already used (those two fields stay in the response, just unused by
+     the ToC now; index.html's doc-card use of them is untouched).
+     Also addresses "name + timestamp already don't fit" (reported
+     against v22's single-line ToC row, before chips were even added):
+     each entry is now two lines -- title/dot/timestamp on the first, any
+     tag/status chips wrapping onto their own second line only when a
+     section actually has some, via a smaller (text-[9px], not the
+     article view's text-xs) chip rendering sized for the w-60 panel.
+     And the timestamp itself is now relative (relativeTimeLabel():
+     "0h01"/"1h30" under a day, "Nd" past 24h) instead of a full ISO
+     string, both to free up room for the new second line and because a
+     full timestamp was never that readable at a glance in a 240px-wide
+     column anyway. No server.py change needed.
+     v24 fixes a real bug in v23's per-section status chip: it read
+     `s.implementation_status` directly off the top-level section only,
+     wrongly assuming the field followed the same section-only rule as
+     tags. storage.py's own _work_status_counts() comment says the
+     opposite -- "implementation_status lives on any target -- a section,
+     item, or tab pane" -- and real doc data confirms it: in practice
+     almost every status is set on a nested item/tab, never the section
+     itself, so v23's chip essentially never rendered for real docs.
+     pickMostRecentImplementationStatus() now walks every candidate via
+     collectDescendantTargets(s) (the same walk sectionTocMeta() already
+     uses for unread/timestamp) and, when more than one target has a
+     status, picks the one with the latest own reply ts -- the same
+     recency signal already driving the entry's timestamp -- rather than
+     showing a count summary. No server.py or state.json change needed;
+     the data was always there, only unread by the ToC.
+     v25 adds an observability widget under the ToC panel -- per-document
+     agent metrics from ADR 0027's collect_metrics.py cron (ack/final reply
+     latency, token usage, which agent(s) have reported recently), sourced
+     from the new GET /api/metrics?doc=<slug> endpoint. The old single
+     `#toc` <nav> is now wrapped in a `#toc-panel` flex column alongside a
+     sibling `#toc-metrics` box, so the fixed-position stack doesn't need
+     manual height math: the nav gets `min-h-0` so it, not the metrics box
+     below it, is what shrinks/scrolls when content is tall. pollMetrics()
+     polls on its own 5-minute cadence (METRICS_POLL_MS), independent of
+     the main 2.5s state poll, because collect_metrics.py's cron only
+     updates that data every 5 minutes -- polling faster would just
+     re-fetch the same numbers. A transient fetch failure leaves the
+     widget showing its last good data rather than blanking it. No
+     server.py or state.json change needed; metrics live in each agent's
+     own metrics.jsonl file under _agents/, read and pre-aggregated by the
+     new endpoint.
+     v26 adds ADR 0033's "awaiting your input" -- a new `awaiting_user_input:
+     {active, note}` field an agent can set on any target (section, item, or
+     tab, same reach as implementation_status), surfaced via
+     pickAwaitingUserInput() reusing the same collectDescendantTargets() walk
+     and most-recent-reply tie-break as pickMostRecentImplementationStatus().
+     Per the grill-me in the "work-status" doc, this shares the ToC's
+     existing unread dot's slot and style (tocDotHtml()) rather than getting
+     its own separate UI element, but stays mechanically independent from
+     it: unread still auto-clears on view via unreadReplyIds, while awaiting
+     persists (amber dot, ring-combined with the rose unread dot when both
+     are true) until actually cleared. A small "x" next to the dot
+     (tocAwaitingClearHtml()) calls the new POST /api/awaiting/clear
+     endpoint -- this one is deliberately browser-clearable, unlike
+     discussion/implementation_status, because the user asked for that
+     explicitly. Clears optimistically (same pattern as submitTags()) via
+     findTargetById() + a local render() before the fetch resolves, so the
+     next poll() reconciling it is a formality, not the only way it
+     disappears.
+     v27 flips commentBlock()'s merged comments+replies thread to display
+     newest-first (descending ts) instead of chronological, per the
+     "kolejnosc-postow" doc's request -- UI-only, a one-line comparator flip
+     (entries.sort((a, b) => (b.ts || "").localeCompare(a.ts || ""))); no
+     change to how comments.jsonl/state.json are written or read, which stay
+     chronological append-order as always. commentBlock() is already shared
+     by every target (top-level section and every item/tab under it), so
+     this applies uniformly everywhere a thread renders -- there's no
+     separate sub-item thread view that could have been missed. The comment
+     compose form stays below the thread (its existing position, not asked
+     to move) -- with newest-first that now sits below the oldest message
+     rather than right under the latest one; flagged as a follow-up design
+     question rather than guessed at.
+     v28 answers that question: the user asked for the compose form (and
+     its actionsHtml() quick-reply buttons) to move above the thread, to
+     match v27's newest-first order -- so the box you type into sits next
+     to the newest message, not below the oldest one at the bottom of a
+     long thread. Pure markup reorder inside commentBlock()'s returned
+     template string; no new state, no change to submitComment()/
+     postCommentText() or any other function.
+     v29 adds ADR 0034's per-doc notes -- a browser-only CRUD surface
+     (create/edit/delete, full round-trip through the new /api/notes
+     endpoints) backed by its own <doc>/notes.json, structurally invisible
+     to the agent: no /api/state, /api/comment, or /api/reply call ever
+     touches a note, and there's no agent-facing route that can read one.
+     Rendered as a list of independently addressable {title, body} cards
+     ("behaves like sections" per the user's grill-me) below the existing
+     "+ Add a new section" control, each with its own Edit/Delete -- not
+     one big freeform text blob. Markdown rendering reuses renderMarkdown()
+     (marked.js was already loaded for comment/reply bodies, so no new
+     dependency). Notes poll independently on their own 15s cadence
+     (NOTES_POLL_MS, pollNotes()), separate from poll()'s 2.5s state loop,
+     since nothing here is agent-written -- the only reason to poll at all
+     is to pick up edits from another browser tab/window on the same doc.
+     While a note's edit form is open, pollNotes() updates notesState but
+     skips the DOM refresh, so a poll landing mid-type can't clobber
+     unsaved keystrokes (unless that exact note was deleted elsewhere, in
+     which case the edit state is cleared and the list re-renders normally
+     instead of pointing at a note that's gone).
+     v30 answers user feedback that v29's notes stood out too much: a note no
+     longer lives in its own gray-background panel below the board. Each note
+     is now wrapped as a pseudo-section (noteToPseudoSection(), id prefixed
+     "note:" so it can never collide with a real section id) and flows through
+     the exact same groupSectionsByColumn()/renderSectionsInto()/render()
+     pipeline a real section does -- same white card markup, same drag handle,
+     same per-column placement (sharing layoutState.assignment/order, keyed by
+     the pseudo id, no new layout storage needed), same "+ Add a new section"-
+     style create control (now sitting right next to it in the shared
+     #new-section-control row instead of under its own "Notatki" heading). The
+     only visual difference left is a small "Private note" badge. This only
+     widens boardItems() -- a new function concatenating currentSections(state)
+     with the note list -- which feeds groupSectionsByColumn(); currentSections()
+     itself, and everything that still calls it directly (the ToC, the comment/
+     awaiting-input walks), is untouched, so a note still can never gain a
+     comment thread, an unread badge, or a ToC entry. renderToc() filters
+     groups[colId] to drop `__note` entries before building the ToC list for
+     the same reason.
+     v31 adds "Notatka wspólna" (shared note) -- the deliberate inverse of
+     ADR 0034's notes.json: one global, per-doc note the agent MUST always
+     read (GET /api/state's new state.shared_note field), never notified on
+     write, vs. notes.json which the agent can never read at all. A doc opts
+     in by creating a top-level section with the reserved id
+     "notatka-wspolna" (same idiom layoutState already uses for its "main"
+     column) -- sectionHtml() special-cases that id (SHARED_NOTE_SECTION_ID)
+     to render a direct-edit textarea+Save box bound to state.shared_note
+     instead of the normal comment-thread section; no comment input, no
+     reply thread, no markdown card list (it's one text block for the whole
+     doc, unlike the per-note markdown cards above). PUT /api/shared-note's
+     response is just {"ok": true} with no echo, so submitSharedNote()
+     approximates updated_ts client-side (server always overwrites it with
+     its own clock) purely so the "Last saved" label updates immediately
+     instead of waiting a full poll cycle. A doc with no notatka-wspolna
+     section renders exactly as before -- no reserved id, no change.
+     v32 is two bug fixes reported live on the notatki doc. (1) ToC relative-
+     time labels (relativeTimeLabel(), used by tocEntryHtml()) only got
+     recomputed when poll()'s normal 2.5s state fetch produced a re-render,
+     so "5m ago" style labels sat stale for long stretches with nothing else
+     in the ToC changing to force a refresh; a new, independent setInterval
+     (TOC_CLOCK_MS, 30s) now calls renderToc() directly off lastState on its
+     own cadence, no network fetch needed. (2) The Notatka wspólna box
+     wasn't picking up edits made from another tab or directly via the API:
+     captureFieldValues()/restoreFieldValues() -- the generic mechanism that
+     protects an in-progress, unsubmitted comment/action-form draft across
+     an unrelated re-render -- captured the shared-note textarea's value on
+     every poll (since, unlike a fresh comment box, it's never genuinely
+     empty) and unconditionally restored that stale value after the
+     section's DOM rebuilt, permanently masking any externally-made update.
+     Fixed by marking that one textarea data-live-bound="true" and having
+     captureFieldValues() skip capturing a live-bound field unless it is the
+     element currently focused -- so a user's own in-progress edit still
+     survives a re-render, but an idle box now always reflects the latest
+     server value on the next poll. No other textarea/input in this file
+     carries data-live-bound, so comment/action-form/tag-editor/note-edit
+     drafts keep their original (correct) capture-and-restore behavior
+     unchanged.
+     v33 surfaces state.json's top-level `group` field (e.g. "citations",
+     "interactive-doc") in the header, next to the title, as a small pill
+     badge (#doc-group) -- it already existed on every doc's state.json but
+     had no rendering anywhere. render() sets its text from state.group on
+     every poll and hides it entirely when a doc has no group set, so a
+     doc without one looks exactly as before.
+     v34 adds a "+ Add shared note" button (sharedNoteButtonHtml(), next to
+     "+ Add a new section"/"+ Dodaj notatkę" in the shared #new-section-
+     control row) that self-serves creating a doc's notatka-wspolna
+     section via the new idempotent POST /api/shared-note/section {doc} --
+     previously this section could only be created by hand (by an agent
+     editing state.json directly), since the generic new-section flow
+     server-slugifies titles and could never produce the exact reserved id
+     sectionHtml() keys off. render() hides the button once
+     lastState.sections already has that id.
+     v35 adds image attachments (ADR 0037) to every textarea a human types
+     into -- comment forms, reply/subthread forms, the new-section form, and
+     both private-note forms -- via a shared data-attachable="true" marker
+     plus attachControlHtml()'s paperclip+error-slot snippet embedded in
+     each form's own markup. Drag&drop and paste are wired once via
+     document-level delegation (these forms get rebuilt by d3 joins/
+     innerHTML rewrites constantly, so per-element listeners would need
+     re-wiring on every re-render); the <input type=file> fallback is wired
+     inline via onchange. All three funnel into the same uploadAttachment()
+     -> POST /api/attachment (multipart doc+file) call, which on success
+     splices `![](<url>)` into the textarea at the caret -- marked.js
+     already renders images in rendered bodies, so no renderer change was
+     needed. The Notatka wspólna box (data-live-bound, direct-edit, no
+     comment thread) deliberately does not get this -- out of scope per the
+     feature's own "everywhere a human composes a comment/note/section"
+     framing, which that box isn't.
+     v36 fixes low-contrast fenced code blocks: mdRenderer.code() only set a
+     background color (bg-slate-100) on the <pre>, never a text color, so the
+     Tailwind typography plugin's own .prose pre default (light gray text,
+     meant for its own dark background) was left in place on top of our
+     light background -- nearly unreadable. Added text-slate-800 alongside
+     bg-slate-100 to restore normal contrast.
+     v37 fixes broken attachment images: attachFilesToTextarea() spliced
+     `![](${url})` using the hub-root-relative url the backend returns
+     (e.g. "za-czniki/attachments/<uuid>.png") -- fine for the stored
+     state.json/comments.jsonl value (which the Read-tool-based agent
+     workflow in SKILL.md depends on staying relative-to-DATA_DIR), but a
+     browser resolves a relative <img src> against the current page's own
+     directory (/za-czniki/doc.html -> /za-czniki/), doubling the slug and
+     404ing. Only the markdown spliced into the textarea now gets a leading
+     slash (`![](/${url})`) to make it absolute from the hub root; the
+     stored url itself is untouched.
+     v38 does three "poprawki-ui" fixes agreed via grill-me: (1) the shared
+     note's view mode now renders its text as markdown (renderMarkdown() in a
+     .prose div) behind a view/edit toggle, exactly mirroring the private
+     note's existing noteSectionHtml()/noteEditSectionHtml() pattern --
+     previously it only ever showed a raw, always-editable textarea with no
+     formatting at all. (2) both edit-mode textareas (private note body,
+     shared note text) now auto-grow to fit their full content via a small
+     autoGrowTextarea(el) JS helper (wired through oninput, plus one explicit
+     call right when edit mode opens) instead of a fixed rows="4" -- no
+     max-height cap, the page scrolls instead. (3) a read-only "listening:
+     <agent_id>, <agent_id>" line (#doc-listeners, just under the existing
+     #status connection line in the header) shows which agents currently
+     hold a listener on this doc -- design final: no clear affordance here,
+     that stays index.html-only via the existing POST /api/listeners/clear
+     this file never calls. Reads state.listeners, the array GET /api/state
+     now includes (routes_docs.py, same shape and storage._read_listeners()
+     GET /api/docs's doc cards already use for index.html's docCardHtml()
+     "listening: <agent_id> ×" line -- this is that same wording minus the
+     "×" button). Updated at the top of render() right alongside the
+     existing #doc-group badge toggle, so it refreshes on the same poll()
+     cadence as everything else; hidden entirely when the list is empty,
+     matching how #doc-group already hides itself when a doc has no group.
+     No server.py change needed. -->
+
+<meta charset="UTF-8">
+<title>{{DOC_TITLE}}</title>
+<script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .collapse-chevron { display: inline-block; transition: transform 0.15s; }
+  details[open] > summary .collapse-chevron { transform: rotate(90deg); }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans leading-relaxed">
+<div id="toc-panel" class="hidden xl:flex flex-col fixed left-4 top-24 w-60 max-h-[calc(100vh-7rem)] gap-2 z-10">
+  <nav id="toc" class="min-h-0 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-sm"></nav>
+  <div id="toc-metrics" class="shrink-0 bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-xs"></div>
+</div>
+<div class="max-w-6xl mx-auto px-6 py-10">
+  <header class="border-b border-slate-200 pb-6 mb-8">
+    <div class="flex items-center gap-2 flex-wrap">
+      <h1 class="text-3xl font-bold">{{DOC_TITLE}}</h1>
+      <span id="doc-group" class="hidden inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-slate-100 text-slate-500"></span>
+    </div>
+    <p id="status" class="text-xs text-slate-400 mt-2">connecting…</p>
+    <p id="doc-listeners" class="hidden text-xs text-slate-400 mt-1"></p>
+  </header>
+  <div class="flex items-stretch gap-2">
+    <button type="button" id="add-column-left" class="shrink-0 self-stretch w-6 text-slate-300 hover:text-indigo-600 border border-dashed border-slate-200 rounded" title="Add column on the left">+</button>
+    <div class="flex-1 min-w-0 overflow-x-auto pb-2">
+      <div id="columns" class="flex items-stretch gap-4"></div>
+    </div>
+    <button type="button" id="add-column-right" class="shrink-0 self-stretch w-6 text-slate-300 hover:text-indigo-600 border border-dashed border-slate-200 rounded" title="Add column on the right">+</button>
+  </div>
+  <div class="mt-8 pt-4 border-t border-slate-200 flex gap-6" id="new-section-control"></div>
+  <datalist id="tag-suggestions">
+    <option value="done"></option>
+    <option value="in-progress"></option>
+    <option value="waiting-for-reply"></option>
+  </datalist>
+</div>
+
+<script>
+// Everything here talks only to the two endpoints the hub server.py exposes:
+//   GET  /api/state?doc=<slug>  -> {version, sections: [...]}
+//   POST /api/comment           -> {doc, section_id, text}
+// DOC_SLUG below is this page's own identity in the hub -- every request is tagged with it so
+// the shared hub server (and the shared comments.jsonl) can tell this doc apart from every other.
+// Claude Code never touches this file at runtime -- only state.json, which this page polls.
+// A comment's section_id addresses a section/item/tab-pane by id alone -- the id space is flat
+// and unique across the whole document.
+//
+// A section that carries its own section.tabs (Design/Implementation/Review, or whatever a
+// doc needs) switches between those panes independently -- activeTabs tracks which pane is
+// showing per section id, so changing one section's view never affects any other section's.
+
+const POLL_MS = 2500;
+let lastVersion = -1;
+let lastState = null;
+let activeTabs = {};
+
+// Ids of replies the server reported as still-unread as of the most recent
+// /api/state call (see server.py: that call itself marks them read -- there
+// is no separate "mark read" action). Rendering this as a one-time "NEW"
+// badge rather than a persistent unread count is deliberate: once you've
+// loaded this page, you've already seen whatever's here.
+let unreadReplyIds = new Set();
+
+// Your own comment, shown immediately on submit instead of waiting for Claude
+// to react and the next poll to pick it up (that round-trip can take a while --
+// Claude is an LLM, not an echo server). Keyed by target id (a section or item
+// id), each entry carries the same id the POST body sends to the server, which
+// honors a client-supplied id instead of generating its own (see server.py's
+// `comment.setdefault("id", ...)`) -- that's what lets purgeConfirmedPending()
+// recognize "this is the comment I already showed you locally" once it comes
+// back for real in state.json, and drop the local placeholder without a flash
+// of duplicate content.
+let pendingComments = {};
+
+// Same idea as pendingComments above, but for a tag edit: shown immediately on
+// submit via tagChipsOrPending(), keyed by section id (tags are section-level
+// only, so no recursion/walking needed here). purgeConfirmedTags() drops an
+// entry once the server echoes back a section whose tags_request_id matches
+// the id this submission sent.
+let pendingTags = {};
+
+// Predefined comment macros ("actions"), merged server-side (template defaults
+// + this doc's group's actions.json + this doc's own actions.json, per-id,
+// doc winning) via GET /api/actions -- see server.py's _merged_actions(). This
+// page never hardcodes the template defaults a second time; server.py's
+// DEFAULT_ACTIONS is the single source of truth, fetched like everything else.
+// Refreshed on the same poll cadence as state (see poll()) rather than a
+// second timer loop -- actions change rarely, so riding the existing poll is
+// simpler than adding new infrastructure, and it's also refreshed once
+// immediately after this browser's own add/promote call (refreshActions())
+// so the button you just created shows up without waiting out the interval.
+let lastActions = [];
+
+mermaid.initialize({ startOnLoad: false, theme: "neutral" });
+
+// A comment/reply's `text` is markdown, not plain text, so headings/lists/
+// tables/bold/code read properly instead of literally -- this is also the
+// ergonomic route for a reply to be "visual": a ```mermaid fenced block
+// renders as a diagram (see renderMermaid below), and a d3 chart is still
+// reachable the same way a section's own .html does it (see runScripts'
+// comment) by embedding a <script> directly -- marked's default renderer
+// passes a non-mermaid fenced block through as an escaped <pre><code>, and a
+// raw <script>/<div> written straight into a comment/reply's text through
+// unchanged, same as in a section's .html.
+//
+// ```mermaid handling overrides the renderer's own code() output instead of
+// regex-splicing "```mermaid ... ```" out of the raw text before parsing --
+// that regex approach breaks the instant a diagram's own node label contains
+// a literal ``` sequence (its non-greedy closing match lands on the first
+// ``` it finds, which can be *inside* the diagram, truncating it and
+// dumping the rest as literal markdown). marked's real fenced-code tokenizer
+// already finds the correct closing fence; overriding what it does with the
+// matched block's content, rather than replicating its matching, is what
+// keeps this correct for any diagram content, including one that mentions
+// triple backticks. The code/infostring vs. single-token renderer signature
+// differs across marked versions (changed for CDN "latest"), so both are
+// handled below.
+const mdRenderer = new marked.Renderer();
+mdRenderer.code = function (code, infostring) {
+  let text = code, lang = infostring;
+  if (code && typeof code === "object") {
+    text = code.text;
+    lang = code.lang;
+  }
+  if ((lang || "").trim() === "mermaid") {
+    return `<pre class="mermaid">${text}</pre>`;
+  }
+  return `<pre class="bg-slate-100 text-slate-800 rounded p-2 overflow-x-auto text-xs"><code>${text}</code></pre>`;
+};
+marked.setOptions({ renderer: mdRenderer });
+
+function renderMarkdown(text) {
+  return marked.parse(text || "");
+}
+
+function bubble(entry, who, accent, targetId) {
+  const isNew = who === "claude" && entry.id && unreadReplyIds.has(entry.id);
+  const isPending = who === "you" && entry.pending;
+  // A comment/reply with a confirmed id can anchor a new subthread to it (see
+  // openSubthreadFor()) -- a still-pending "you" entry already carries the
+  // same client-generated id the server will keep (postCommentText() sends
+  // it), so there's no need to wait for confirmation before offering this.
+  const replyAsSubthread = entry.id
+    ? `<button type="button" class="ml-1 text-[10px] text-slate-400 hover:text-indigo-600 align-middle" onclick="openSubthreadFor('${targetId}', '${entry.id}')">↳ reply as subthread</button>`
+    : "";
+  return `
+    <div class="mt-2 pl-3 border-l-2 ${accent} text-sm ${who === "claude" ? "bg-indigo-50 rounded-r p-2" : ""} ${isPending ? "opacity-70" : ""}">
+      <span class="font-semibold ${who === "claude" ? "text-indigo-700" : "text-slate-600"}">${who}</span>
+      <span class="text-slate-400 text-xs ml-1">${entry.ts || ""}</span>
+      ${isNew ? `<span class="ml-1 text-[10px] font-bold text-rose-600 align-middle">NEW</span>` : ""}
+      ${isPending ? `<span class="ml-1 text-[10px] font-semibold text-amber-600 align-middle">wysłano, czeka na odczytanie</span>` : ""}
+      ${replyAsSubthread}
+      <div class="prose prose-sm max-w-none mt-0.5">${renderMarkdown(entry.text)}</div>
+    </div>`;
+}
+
+// Comment box + thread, reused identically for a top-level section and for
+// each of its items (if any) -- both are addressed by id the same way, so
+// they render the same way too. Comments and replies are two separate arrays
+// in state.json (that's the write-ownership split: browser appends to one,
+// Claude Code to the other), but the thread reads as one back-and-forth
+// conversation, so they're merged and sorted by ts before rendering --
+// rendering all comments then all replies (grouped by array instead of time)
+// would read as two monologues instead of a conversation on any thread with
+// more than one round-trip. v27: sorted newest-first (descending ts) per the
+// "kolejnosc-postow" doc's request -- display-only, state.json/comments.jsonl
+// keep writing in chronological append order as before. Since this function
+// is shared by every target (top-level section and every item/tab under it),
+// this applies uniformly to every thread in the doc, not just top-level
+// sections -- there's no separate per-sub-item rendering path to miss.
+// v28 moves the compose form (and its actionsHtml quick-reply buttons)
+// above the thread instead of below it, to match newest-first: the thing
+// you write now sits next to the newest message it's replying to, not
+// below the oldest one at the bottom of a long thread.
+function commentBlock(target) {
+  const confirmedIds = new Set((target.comments || []).map(c => c.id));
+  const pending = (pendingComments[target.id] || []).filter(p => !confirmedIds.has(p.id));
+  const entries = [
+    ...(target.comments || []).map(c => ({ ...c, who: "you", accent: "border-slate-300" })),
+    ...pending.map(c => ({ ...c, who: "you", accent: "border-amber-300", pending: true })),
+    ...(target.replies || []).map(r => ({ ...r, who: "claude", accent: "border-indigo-400" })),
+  ].sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
+  const thread = entries.map(e => bubble(e, e.who, e.accent, target.id)).join("");
+  return `
+    ${actionsHtml(target.id)}
+    <form class="mt-4" onsubmit="return submitComment(event, '${target.id}')">
+      <div class="flex gap-2">
+        <textarea rows="2" class="flex-1 border border-slate-300 rounded px-3 py-2 text-sm" placeholder="Comment here…" required data-attachable="true" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.target.form.requestSubmit();}"></textarea>
+        <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">Send</button>
+      </div>
+      <div class="flex items-center gap-2 mt-1">${attachControlHtml()}</div>
+    </form>
+    <div class="mt-4">${thread}</div>`;
+}
+
+// One button per merged action (see lastActions/fetchActions comments above),
+// each inserting that action's predefined text as a comment on `targetId` by
+// calling postCommentText() -- the exact same call submitComment() makes, so
+// an action click gets the identical optimistic pending-echo treatment a
+// hand-typed comment gets. Only a "doc"-scope action (one actually defined in
+// this doc's own actions.json, not inherited from its group or the template)
+// gets a "promote" link next to it, since only those are promotable -- see
+// server.py's POST /api/actions/promote. An "✎ edit" link is shown on EVERY
+// action regardless of scope: editing a template- or group-scope action does
+// NOT mutate that shared original (which would affect every other doc using
+// it) -- editAction() always POSTs with scope "doc" and this doc's slug, so
+// it creates (or updates) a doc-scoped override that shadows the inherited
+// default only for this doc, per the doc > group > template merge precedence
+// server.py applies (see _merged_actions()). A small "+ new action"
+// affordance is always shown, prompt()-based like index.html's "+ Add
+// group", creating a new doc-scoped action via POST /api/actions.
+function actionsHtml(targetId) {
+  const buttons = (lastActions || []).map(a => `
+      <span class="inline-flex items-center gap-0.5">
+        <button type="button" class="text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded" onclick="triggerAction('${targetId}', '${a.id}')">${a.label}</button>
+        ${a.scope === "doc" ? `<button type="button" class="text-[10px] text-indigo-500 hover:text-indigo-700" title="Copy this action to the doc's group" onclick="promoteAction('${a.id}')">↑promote</button>` : ""}
+        <button type="button" class="text-[10px] text-slate-400 hover:text-slate-600" title="Edit this action's label/text" onclick="editAction('${targetId}', '${a.id}')">✎edit</button>
+      </span>`).join("");
+  const formOpenHere = openActionForm && openActionForm.targetId === targetId;
+  return `
+    <div class="mt-3 flex flex-wrap items-center gap-1.5">
+      ${buttons}
+      <button type="button" class="text-xs text-slate-400 hover:text-indigo-600" onclick="addNewAction('${targetId}')">+ new action</button>
+    </div>
+    ${formOpenHere ? actionFormHtml(targetId, openActionForm.action) : ""}`;
+}
+
+// HTML-escapes a string for safe embedding inside an attribute value or
+// textarea body -- addNewAction()/editAction() used to go through prompt(),
+// which never put arbitrary label/text content into markup at all. Now that
+// actionFormHtml() below writes label/text straight into value="..."
+// attributes and a <textarea> body, an unescaped `"` or `<` in either would
+// break the form (or, worse, inject markup) -- this mirrors what a browser's
+// own attribute/text serialization already does, just applied explicitly
+// since this file builds HTML via template strings rather than DOM APIs.
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+// v38: grows an edit-mode textarea (private note body, shared note text) to
+// fit its full content instead of leaving it a fixed-rows scrollable box --
+// used via oninput="autoGrowTextarea(this)" on the textarea itself, and
+// called once right after an edit mode is entered (editNote(),
+// editSharedNote()) so a textarea that already holds a long value opens at
+// full height instead of waiting for the first keystroke. Resetting
+// style.height to "auto" first (rather than reading scrollHeight directly)
+// is required so shrinking the text also shrinks the box -- otherwise
+// scrollHeight would just keep reporting the old, taller height. No
+// max-height cap: the page itself scrolls once a note gets long enough.
+function autoGrowTextarea(el) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = el.scrollHeight + "px";
+}
+
+// Single source of inline-form markup for both creating a new action and
+// editing an existing one -- replaces the old addNewAction()/editAction()
+// two-sequential-prompt() flow (each had its own copy-pasted prompt() pair;
+// see the v15-and-earlier top-of-file comment for that history). `action` is
+// null for "new" (blank fields) or the existing {id,label,text} for "edit"
+// (pre-filled, same id kept). Rendered inline right under the action button
+// row (inside actionsHtml(), same place the old prompt() flow's result would
+// have landed) rather than as a modal/overlay, mirroring how commentBlock()'s
+// own textarea+Send form already sits inline under a section instead of
+// popping a dialog. data-orig-label/data-orig-text record the starting
+// values (blank for "new") so closeActionForm() can tell whether the user
+// actually changed anything before asking for a discard confirmation --
+// comparing live field values against these at close time, rather than
+// against `action` directly, keeps that check simple HTML-attribute reads
+// instead of another piece of JS state to keep in sync.
+function actionFormHtml(targetId, action) {
+  const isEdit = !!action;
+  const label = isEdit ? (action.label || "") : "";
+  const text = isEdit ? (action.text || "") : "";
+  const formId = "action-form-" + targetId;
+  const previewId = "action-preview-" + targetId;
+  return `
+    <form id="${formId}" class="mt-2 space-y-2 border border-indigo-200 bg-indigo-50/40 rounded p-3"
+          data-orig-label="${escapeHtml(label)}" data-orig-text="${escapeHtml(text)}"
+          onsubmit="return submitActionForm(event, '${targetId}', ${isEdit ? `'${action.id}'` : "null"})">
+      <div class="text-xs font-semibold text-slate-500">${isEdit ? "Edit action" : "New action"}</div>
+      <input type="text" name="label" class="w-full border border-slate-300 rounded px-3 py-2 text-sm"
+             placeholder="Button label (e.g. &quot;Looks good&quot;)" value="${escapeHtml(label)}" required>
+      <textarea name="text" rows="3" class="w-full border border-slate-300 rounded px-3 py-2 text-sm font-mono"
+                placeholder="Comment text inserted when this button is clicked (markdown)" required
+                oninput="updateActionPreview('${targetId}')">${escapeHtml(text)}</textarea>
+      <div>
+        <div class="text-[10px] uppercase tracking-wide text-slate-400 mb-1">Preview</div>
+        <div id="${previewId}" class="prose prose-sm max-w-none border border-dashed border-slate-300 rounded p-2 bg-white min-h-[2rem]">${renderMarkdown(text)}</div>
+      </div>
+      <div class="flex gap-2">
+        <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">Save</button>
+        <button type="button" class="text-sm text-slate-500" onclick="closeActionForm('${targetId}', true)">Cancel</button>
+      </div>
+    </form>`;
+}
+
+// Re-renders the action's markdown preview as the user types -- reads
+// straight from the live textarea (not from any stored JS state) so this
+// stays a pure "reflect what's on screen" step, same renderMarkdown() a
+// comment bubble's text already goes through (see bubble() above), not a
+// second markdown implementation.
+function updateActionPreview(targetId) {
+  const form = document.getElementById("action-form-" + targetId);
+  const preview = document.getElementById("action-preview-" + targetId);
+  if (!form || !preview) return;
+  preview.innerHTML = renderMarkdown(form.querySelector("[name=text]").value);
+}
+
+// Which section/item currently has an action form open, and whether it's a
+// blank "new" form or an "edit" of a specific existing action -- at most one
+// across the whole doc (opening one anywhere closes whatever was open
+// elsewhere, by simply overwriting this instead of tracking a set). Folded
+// into datumKey() below so opening/closing triggers exactly the one
+// section's re-render; not updated on every keystroke (see
+// updateActionPreview()), so typing doesn't fight the poll-driven render
+// loop for focus/cursor position.
+let openActionForm = null;
+
+function addNewAction(targetId) {
+  openActionForm = { targetId, action: null };
+  render(lastState);
+  const form = document.getElementById("action-form-" + targetId);
+  const input = form && form.querySelector("[name=label]");
+  if (input) input.focus();
+}
+
+// Replaces the old two-sequential-prompt() editAction(actionId) (see v15 and
+// earlier top-of-file comment) with the same actionFormHtml() addNewAction()
+// uses, just pre-filled from the action looked up in lastActions by id.
+// Still always re-POSTs (see submitActionForm()) with scope "doc" and this
+// doc's slug and the *same* id, even when `action` came in with scope
+// "template" or "group" -- unchanged from before, so editing an inherited
+// default still only shadows it for this doc (see server.py's
+// _merged_actions() doc > group > template precedence), the shared
+// template/group original is never written to.
+function editAction(targetId, actionId) {
+  const action = (lastActions || []).find(a => a.id === actionId);
+  if (!action) return;
+  openActionForm = { targetId, action };
+  render(lastState);
+  const form = document.getElementById("action-form-" + targetId);
+  const input = form && form.querySelector("[name=label]");
+  if (input) { input.focus(); input.select(); }
+}
+
+// Closes the inline form for `targetId`. `confirmIfDirty` is false only when
+// called right after a successful save (submitActionForm()) -- the values on
+// screen at that point already match what was just POSTed, so asking "discard
+// changes?" there would be asking about a save that already happened. Every
+// other close path (the explicit Cancel button) passes true: compares the
+// live field values against the form's own data-orig-label/data-orig-text
+// (set once, at open time, in actionFormHtml()) and only asks for
+// confirmation if they actually differ -- untouched fields close silently.
+function closeActionForm(targetId, confirmIfDirty) {
+  const form = document.getElementById("action-form-" + targetId);
+  if (confirmIfDirty && form) {
+    const label = form.querySelector("[name=label]").value;
+    const text = form.querySelector("[name=text]").value;
+    if (label !== form.dataset.origLabel || text !== form.dataset.origText) {
+      if (!confirm("Discard unsaved changes to this action?")) return false;
+    }
+  }
+  openActionForm = null;
+  render(lastState);
+  return false;
+}
+
+// Save handler for actionFormHtml()'s single form, shared by both the "new"
+// and "edit" paths (isEdit is just "was an existingActionId passed in") --
+// exactly mirroring what addNewAction()/editAction() used to each POST
+// separately. A new action's id is slugified from its label, same recipe the
+// old addNewAction() used; an edit keeps its existing id unchanged (an edit
+// must not change the id other things -- triggerAction(), promote -- already
+// reference). No server.py change needed here: POST /api/actions already
+// upserts by id regardless of whether the id already existed (see
+// _upsert_action()).
+async function submitActionForm(event, targetId, existingActionId) {
+  event.preventDefault();
+  const form = event.target;
+  const label = form.querySelector("[name=label]").value.trim();
+  const text = form.querySelector("[name=text]").value.trim();
+  if (!label || !text) return false;
+  const id = existingActionId || (label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || ("action-" + Date.now()));
+  Array.from(form.querySelectorAll("input, textarea, button")).forEach(el => el.disabled = true);
+  await fetch("/api/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scope: "doc", doc: DOC_SLUG, id, label, text })
+  });
+  closeActionForm(targetId, false);
+  await refreshActions();
+  return false;
+}
+
+// A sub-thread ("podwątek") is a brand-new item (the same shape itemHtml()
+// renders) created from the browser itself, without going through chat first
+// -- posted to the same /api/comment endpoint commentBlock() already uses,
+// just carrying one extra field (new_item_title) that tells Claude Code's
+// comment-reaction loop (SKILL.md step 6) to create a new item nested under
+// this target instead of treating the comment as being about an existing
+// one. Deliberately a separate, collapsed-by-default control below
+// commentBlock()'s own form -- not merged into it -- since starting a new
+// sub-thread is a different action from commenting on this target itself.
+//
+// The hidden parent_comment_id input is empty when opened via "+ Start a new
+// sub-thread" (an unanchored subthread, same as before), and set when opened
+// via a specific bubble's "reply as subthread" link (see openSubthreadFor()
+// below) -- submitNewSubthread() includes it in the POST only when non-empty,
+// so the shape of a plain subthread's request is unchanged.
+function newSubthreadForm(target) {
+  const formId = "new-subthread-" + target.id;
+  const toggleId = "new-subthread-toggle-" + target.id;
+  return `
+    <div class="mt-3">
+      <button type="button" id="${toggleId}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800" onclick="document.getElementById('${formId}').querySelector('[name=parent_comment_id]').value = ''; document.getElementById('${formId}').classList.toggle('hidden'); document.getElementById('${toggleId}').classList.toggle('hidden');">+ Start a new sub-thread</button>
+      <form id="${formId}" class="hidden mt-2 space-y-2 border border-dashed border-slate-300 rounded p-3" onsubmit="return submitNewSubthread(event, '${target.id}')">
+        <div class="text-xs font-semibold text-slate-500">New sub-thread</div>
+        <input type="hidden" name="parent_comment_id" value="">
+        <input type="text" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" placeholder="Title…" required>
+        <textarea rows="2" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" placeholder="Message…" required data-attachable="true" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.target.form.requestSubmit();}"></textarea>
+        <div class="flex gap-2">
+          <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">Create</button>
+          <button type="button" class="text-sm text-slate-500" onclick="document.getElementById('${formId}').classList.add('hidden'); document.getElementById('${formId}').reset(); document.getElementById('${toggleId}').classList.remove('hidden');">Cancel</button>
+        </div>
+        <div class="flex items-center gap-2">${attachControlHtml()}</div>
+      </form>
+    </div>`;
+}
+
+// Document-level control (rendered once, outside the #sections d3 join --
+// it belongs to no section) for adding a brand-new *top-level section*, as
+// opposed to newSubthreadForm()'s nested *item* under one existing target.
+// Posts to the same /api/comment endpoint, carrying new_section_title
+// instead of new_item_title, which tells Claude Code's comment-reaction
+// loop (SKILL.md step 6) to append a new top-level entry to state.json's
+// own sections array rather than nesting it under anything. section_id is
+// the sentinel "__doc__" here since this isn't about any existing section.
+function newSectionForm() {
+  return `
+    <button type="button" id="new-section-toggle" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800" onclick="document.getElementById('new-section-form').classList.toggle('hidden'); document.getElementById('new-section-toggle').classList.toggle('hidden');">+ Add a new section</button>
+    <form id="new-section-form" class="hidden mt-2 space-y-2 border border-dashed border-slate-300 rounded p-3" onsubmit="return submitNewSection(event)">
+      <div class="text-xs font-semibold text-slate-500">New section</div>
+      <input type="text" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" placeholder="Title…" required>
+      <textarea rows="2" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" placeholder="What is this section for? (helps the agent understand its purpose)" required data-attachable="true" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.target.form.requestSubmit();}"></textarea>
+      <div class="flex gap-2">
+        <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">Create</button>
+        <button type="button" class="text-sm text-slate-500" onclick="document.getElementById('new-section-form').classList.add('hidden'); document.getElementById('new-section-form').reset(); document.getElementById('new-section-toggle').classList.remove('hidden');">Cancel</button>
+      </div>
+      <div class="flex items-center gap-2">${attachControlHtml()}</div>
+    </form>`;
+}
+
+// v29: per-doc user notes (ADR 0034) -- a structurally agent-invisible CRUD
+// surface backed by its own <doc>/notes.json, never state.json. No
+// /api/state, /api/comment, or /api/reply call ever touches a note, and
+// there's no agent on the other end to reply -- this is closer to a
+// personal scratchpad than a conversation, so a note card has no thread,
+// no unread badge, no reply form.
+//
+// v30: per the user's feedback that notes stood out too much, a note is no
+// longer rendered in its own separate, gray-background area -- it's wrapped
+// as a pseudo-section (see noteToPseudoSection()/boardItems()) and flows
+// through exactly the same groupSectionsByColumn()/renderSectionsInto()/
+// render() pipeline a real section does, so it gets the same white card,
+// the same drag handle, the same per-column placement (sharing
+// layoutState.assignment/order, keyed by the pseudo id below -- no new
+// layout storage needed). The *only* visual difference left is the "Private
+// note" badge in noteSectionHtml(). A pseudo id is prefixed "note:" so it
+// can never collide with a real section id drawn from state.json.
+let notesState = [];
+let openNoteEditId = null;
+
+function noteToPseudoSection(note) {
+  return { id: "note:" + note.id, __note: note };
+}
+
+// Appended after real sections (never mixed into currentSections() itself,
+// which stays the pure state.json view other code -- comment/awaiting-input
+// walks, the ToC -- still relies on). Only groupSectionsByColumn() reads
+// this, so notes join the drag/column system without ever being eligible
+// for a comment thread, an unread badge, or a ToC entry.
+function boardItems(state) {
+  return currentSections(state).concat(notesState.map(noteToPseudoSection));
+}
+
+function noteSectionHtml(note) {
+  if (openNoteEditId === note.id) return noteEditSectionHtml(note);
+  return `
+    <article class="bg-white rounded-lg border border-slate-200 p-5 mb-6" data-section-id="note:${note.id}">
+      <div class="flex items-center gap-2 mb-3 flex-wrap">
+        <span class="drag-handle cursor-grab text-slate-300 hover:text-slate-500 text-base" draggable="true" title="Drag to move between columns" onclick="event.stopPropagation()" ondragstart="event.dataTransfer.setData('text/plain', 'note:${note.id}'); event.dataTransfer.effectAllowed='move';">⠿</span>
+        <span class="text-xl font-bold flex-1">${escapeHtml(note.title)}</span>
+        <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-slate-100 text-slate-500">Private note</span>
+        <button type="button" class="text-xs text-indigo-600 hover:text-indigo-800" onclick="editNote('${note.id}')">Edit</button>
+        <button type="button" class="text-xs text-rose-500 hover:text-rose-700" onclick="deleteNote('${note.id}')">Delete</button>
+      </div>
+      <div class="prose prose-sm max-w-none">${renderMarkdown(note.body)}</div>
+    </article>`;
+}
+
+function noteEditSectionHtml(note) {
+  return `
+    <article class="bg-white rounded-lg border border-indigo-300 p-5 mb-6" data-section-id="note:${note.id}">
+      <div class="flex items-center gap-2 mb-3">
+        <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-slate-100 text-slate-500">Private note</span>
+      </div>
+      <form class="space-y-2" onsubmit="return submitNoteEdit(event, '${note.id}')">
+        <input type="text" name="title" class="w-full border border-slate-300 rounded px-3 py-2 text-sm font-semibold" value="${escapeHtml(note.title)}" required>
+        <textarea name="body" class="w-full border border-slate-300 rounded px-3 py-2 text-sm font-mono min-h-[6rem]" data-attachable="true" oninput="autoGrowTextarea(this)">${escapeHtml(note.body || "")}</textarea>
+        <div class="flex gap-2">
+          <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">Save</button>
+          <button type="button" class="text-sm text-slate-500" onclick="cancelEditNote()">Cancel</button>
+        </div>
+        <div class="flex items-center gap-2">${attachControlHtml()}</div>
+      </form>
+    </article>`;
+}
+
+// editNote()/cancelEditNote()/deleteNote()/submitNoteEdit() used to call a
+// dedicated renderNotes() that only touched a standalone #notes-list div.
+// Now that a note is just another board card, the right re-render is the
+// same one a tag edit or a column-width change already uses: render(lastState)
+// rebuilds every column from boardItems(), and renderSectionsInto()'s keyed
+// d3 join (keyed by the "note:"-prefixed pseudo id, same mechanism as a real
+// section id) leaves every *other* card's DOM -- including anything
+// mid-typed elsewhere -- untouched.
+function editNote(id) {
+  openNoteEditId = id;
+  if (lastState) render(lastState);
+  autoGrowTextarea(document.querySelector(`[data-section-id="note:${CSS.escape(id)}"] textarea[name=body]`));
+}
+
+function cancelEditNote() {
+  openNoteEditId = null;
+  if (lastState) render(lastState);
+}
+
+async function submitNoteEdit(event, id) {
+  event.preventDefault();
+  const form = event.target;
+  const title = form.querySelector("[name=title]").value.trim();
+  const body = form.querySelector("[name=body]").value;
+  if (!title) return false;
+  const fields = Array.from(form.querySelectorAll("input, textarea, button"));
+  fields.forEach(el => el.disabled = true);
+  const res = await fetch(`/api/notes/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ doc: DOC_SLUG, title, body })
+  });
+  if (res.ok) {
+    const { note } = await res.json();
+    const i = notesState.findIndex(n => n.id === id);
+    if (i !== -1) notesState[i] = note;
+  }
+  openNoteEditId = null;
+  if (lastState) render(lastState);
+  return false;
+}
+
+async function deleteNote(id) {
+  if (!confirm("Delete this note?")) return;
+  await fetch(`/api/notes/${encodeURIComponent(id)}?doc=${encodeURIComponent(DOC_SLUG)}`, { method: "DELETE" });
+  notesState = notesState.filter(n => n.id !== id);
+  if (openNoteEditId === id) openNoteEditId = null;
+  if (lastState) render(lastState);
+}
+
+// Mirrors newSectionForm()/submitNewSection() above -- same toggle-button-
+// reveals-a-form pattern, same disable-fields-while-in-flight treatment --
+// but posts to /api/notes instead of /api/comment, and the server resolves
+// synchronously (no agent involvement to wait on), so the returned note is
+// used directly instead of an optimistic pending-echo placeholder. Lives
+// next to "+ Add a new section" (see the shared #new-section-control div)
+// rather than under its own heading, now that a created note just appears
+// as a card in whichever column it falls back to -- the same "main" column
+// fallback an unassigned section already uses (see groupSectionsByColumn()).
+function newNoteForm() {
+  return `
+    <button type="button" id="new-note-toggle" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800" onclick="document.getElementById('new-note-form').classList.toggle('hidden'); document.getElementById('new-note-toggle').classList.toggle('hidden');">+ Dodaj notatkę</button>
+    <form id="new-note-form" class="hidden mt-2 space-y-2 border border-dashed border-slate-300 rounded p-3" onsubmit="return submitNewNote(event)">
+      <div class="text-xs font-semibold text-slate-500">New note</div>
+      <input type="text" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" placeholder="Title…" required>
+      <textarea rows="3" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" placeholder="Markdown…" data-attachable="true"></textarea>
+      <div class="flex gap-2">
+        <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">Create</button>
+        <button type="button" class="text-sm text-slate-500" onclick="document.getElementById('new-note-form').classList.add('hidden'); document.getElementById('new-note-form').reset(); document.getElementById('new-note-toggle').classList.remove('hidden');">Cancel</button>
+      </div>
+      <div class="flex items-center gap-2">${attachControlHtml()}</div>
+    </form>`;
+}
+
+async function submitNewNote(event) {
+  event.preventDefault();
+  const titleInput = event.target.querySelector("input[type=text]");
+  const bodyInput = event.target.querySelector("textarea");
+  const title = titleInput.value.trim();
+  const body = bodyInput.value;
+  if (!title) return false;
+  const fields = Array.from(event.target.querySelectorAll("input, textarea, button"));
+  fields.forEach(el => el.disabled = true);
+  const res = await fetch("/api/notes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ doc: DOC_SLUG, title, body })
+  });
+  if (res.ok) {
+    const { note } = await res.json();
+    notesState.push(note);
+    if (lastState) render(lastState);
+  }
+  titleInput.value = "";
+  bodyInput.value = "";
+  fields.forEach(el => el.disabled = false);
+  event.target.classList.add("hidden");
+  document.getElementById("new-note-toggle").classList.remove("hidden");
+  return false;
+}
+
+// Notes never flow through /api/state -- this is its own fetch/poll loop,
+// independent of poll()'s 2.5s cadence. No agent route ever writes a note,
+// so there's no agent-reaction race to win; a slower cadence just covers
+// another browser tab/window editing the same doc's notes concurrently.
+// Skips re-rendering while a note's edit form is open so an in-flight poll
+// can't clobber text the user is mid-typing (if that note itself gets
+// deleted elsewhere, the edit state is cleared and the next render falls
+// through to the normal card instead of pointing at a note that no longer
+// exists).
+const NOTES_POLL_MS = 15000;
+
+async function pollNotes() {
+  try {
+    const res = await fetch(`/api/notes?doc=${encodeURIComponent(DOC_SLUG)}`);
+    if (res.ok) {
+      notesState = await res.json();
+      if (openNoteEditId !== null && !notesState.some(n => n.id === openNoteEditId)) {
+        openNoteEditId = null;
+      }
+      if (openNoteEditId === null && lastState) render(lastState);
+    }
+  } catch (e) {
+    // transient fetch failure -- leave notesState showing whatever it last had
+  } finally {
+    setTimeout(pollNotes, NOTES_POLL_MS);
+  }
+}
+
+// Previous revisions of a section/item's own .html, if any -- each entry is
+// {html, ts} snapshotted right before an edit overwrote .html. Rendered
+// collapsed by default via <details>; not re-executed as live content (a
+// past D3 script re-running into a live chart's element id would collide
+// with it), just shown as a static record of what it used to say.
+// Strips <script> tags from a stored snapshot before it's ever placed in the DOM --
+// a snapshot is a dead record of old .html, including any embedded D3 <script> that
+// draws into a fixed-id div (e.g. id="chart-b"), the same id the *live* content uses.
+// runScripts() re-executes every <script> it finds in a section's whole container,
+// live content and history alike; left un-stripped, every snapshot's script would
+// re-select that same live id and append yet another drawing on top of it.
+function stripScripts(html) {
+  return html.replace(/<script[\s\S]*?<\/script>/gi, "");
+}
+
+// Browsers never execute a <script> tag that arrived via innerHTML -- it sits
+// inert in the DOM. This is what actually lets a section's .html embed a live
+// d3 drawing (append an SVG, draw a chart) into a plain <div id="chart-x">
+// placeholder: after every innerHTML assignment, replace each <script> with a
+// freshly-created <script> node (attributes + text copied over), which the
+// browser *does* execute on insertion. Call this once per freshly-rendered
+// container, right after setting .innerHTML and before applyCollapse().
+//
+// When to put a live d3 drawing in a section/item/pane's html at all: when
+// the content itself is a data-driven visualization (a chart, a generated
+// diagram) -- not for decoration. Two rules this mechanism forces on you,
+// easy to get wrong because this html is set via innerHTML rather than
+// loaded as its own page: the drawing's container id must be unique
+// *document-wide* (every section's html lands on the same page), and the
+// drawing code must be wrapped in an IIFE (`(function(){ ... })()`) so two
+// charts' scripts on the same page don't collide on shared const/let names.
+function runScripts(container) {
+  container.querySelectorAll("script").forEach(old => {
+    const fresh = document.createElement("script");
+    for (const attr of old.attributes) fresh.setAttribute(attr.name, attr.value);
+    fresh.textContent = old.textContent;
+    old.replaceWith(fresh);
+  });
+}
+
+// Mirrors runScripts() above but for mermaid: renderMarkdown() already turned
+// every ```mermaid fenced block anywhere in this container (a section's own
+// .html, or a comment/reply bubble's text -- same mechanism, no special
+// casing per source) into <pre class="mermaid">. mermaid.run() replaces each
+// one in place with a rendered <svg>. The data-mermaid-done guard matters
+// because this runs on the whole container on every re-render (same reasoning
+// as runScripts): without it, a poll that redraws a section would hand
+// mermaid.run() an already-converted <svg>'s original <pre> a second time and
+// error on it.
+function renderMermaid(container) {
+  const pending = Array.from(container.querySelectorAll("pre.mermaid:not([data-mermaid-done])"));
+  if (!pending.length) return;
+  pending.forEach(el => el.setAttribute("data-mermaid-done", "1"));
+  mermaid.run({ nodes: pending }).catch(() => {});
+}
+
+function historyHtml(target) {
+  const history = target.history || [];
+  if (!history.length) return "";
+  const entries = history.slice().reverse().map(h => `
+    <div class="border border-slate-200 rounded p-3 bg-slate-50">
+      <div class="text-slate-400 mb-1">${h.ts || ""}</div>
+      <div class="prose prose-sm max-w-none opacity-80">${stripScripts(h.html)}</div>
+    </div>`).join("");
+  return `
+    <details class="mt-3 text-xs text-slate-500">
+      <summary class="cursor-pointer select-none hover:text-slate-700"><span class="collapse-chevron">▸</span> Previous versions (${history.length})</summary>
+      <div class="mt-2 space-y-3">${entries}</div>
+    </details>`;
+}
+
+// Two independent status axes, kept separate on purpose: whether we agree on
+// WHAT to do (discussion_status) says nothing about whether it's actually
+// DONE (implementation_status) -- a section can be fully agreed and not
+// started, or (rarely) something already shipped that's still being argued
+// about. Both are optional -- a section/item with neither renders no badges,
+// so older docs and sections with no formal status keep working unchanged.
+const DISCUSSION_STATUS = {
+  agreed:   { label: "Agreed",   cls: "bg-emerald-100 text-emerald-800" },
+  pushback: { label: "Pushback", cls: "bg-blue-100 text-blue-800" },
+  rejected: { label: "Rejected", cls: "bg-rose-100 text-rose-800" },
+};
+const IMPLEMENTATION_STATUS = {
+  not_started: { label: "Not started", cls: "bg-slate-100 text-slate-600" },
+  queued:      { label: "Queued",      cls: "bg-amber-100 text-amber-800" },
+  in_progress: { label: "In progress", cls: "bg-indigo-100 text-indigo-800" },
+  finished:    { label: "Finished",    cls: "bg-emerald-100 text-emerald-800" },
+};
+function statusBadge(meta, value) {
+  const m = meta[value];
+  if (!m) return "";
+  return `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${m.cls}">${m.label}</span>`;
+}
+function statusBadges(target) {
+  const badges = statusBadge(DISCUSSION_STATUS, target.discussion_status) + statusBadge(IMPLEMENTATION_STATUS, target.implementation_status);
+  return badges ? `<span class="flex gap-1.5 ml-1">${badges}</span>` : "";
+}
+
+// Free-text status "stickers" on a top-level section only (not items/tabs) --
+// unlike discussion/implementation_status above (Claude Code-only, fixed
+// enums), these are meant to be set by either side: Claude Code can write
+// section.tags directly into state.json, and the user can also click the
+// pencil below to change them straight from the browser via POST /api/tags
+// (see submitTags()). The server only queues that as a "tag_request" control
+// line for the watching Claude Code agent to pick up; the agent is what
+// actually applies the tag and bumps state.json's version. Three suggested
+// values are offered via <datalist> (also what the hub's doc list counts on
+// index.html) but any short free text is accepted.
+const SUGGESTED_TAGS = ["done", "in-progress", "waiting-for-reply"];
+const TAG_COLORS = {
+  "done": "bg-emerald-100 text-emerald-800",
+  "in-progress": "bg-indigo-100 text-indigo-800",
+  "waiting-for-reply": "bg-amber-100 text-amber-800",
+};
+function tagColor(tag) {
+  return TAG_COLORS[tag.toLowerCase()] || "bg-slate-200 text-slate-700";
+}
+function tagChips(tags) {
+  return (tags || []).map(t => `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${tagColor(t)}">${t}</span>`).join("");
+}
+// Same optimistic-echo pattern as commentBlock()'s pendingComments handling,
+// applied to a tag save: while a submitTags() POST is in flight (or until the
+// next poll confirms it via purgeConfirmedTags()), render what the user just
+// typed instead of the stale tags still in lastState.
+function tagChipsOrPending(s) {
+  const pending = pendingTags[s.id];
+  if (pending) {
+    return tagChips(pending.tags) + `<span class="ml-1 text-[10px] font-semibold text-amber-600 align-middle">zapisywanie…</span>`;
+  }
+  return tagChips(s.tags);
+}
+function tagEditorHtml(sectionId, tags) {
+  return `
+    <span class="relative inline-block">
+      <button type="button" class="text-xs text-slate-400 hover:text-indigo-600 align-middle" onclick="event.stopPropagation(); toggleTagEditor('${sectionId}')">+tag</button>
+      <form id="tag-editor-${sectionId}" class="hidden absolute z-10 left-0 top-full mt-1 bg-white border border-slate-300 rounded shadow-lg p-2 w-56 text-sm" onsubmit="return submitTags(event, '${sectionId}')" onclick="event.stopPropagation()">
+        <input type="text" list="tag-suggestions" class="w-full border border-slate-300 rounded px-2 py-1 text-xs mb-2" placeholder="comma-separated tags…" value="${(tags || []).join(', ')}">
+        <div class="flex gap-2">
+          <button class="bg-indigo-600 text-white text-xs font-semibold px-3 py-1 rounded">Save</button>
+          <button type="button" class="text-xs text-slate-500" onclick="event.stopPropagation(); toggleTagEditor('${sectionId}')">Cancel</button>
+        </div>
+      </form>
+    </span>`;
+}
+function toggleTagEditor(sectionId) {
+  document.getElementById("tag-editor-" + sectionId).classList.toggle("hidden");
+}
+async function submitTags(event, sectionId) {
+  event.preventDefault();
+  const input = event.target.querySelector("input");
+  const tags = input.value.split(",").map(s => s.trim()).filter(Boolean);
+  const id = crypto.randomUUID ? crypto.randomUUID() : ("t" + Date.now() + Math.random().toString(16).slice(2));
+  pendingTags[sectionId] = { tags, id };
+  if (lastState) render(lastState);
+  toggleTagEditor(sectionId);
+  await fetch("/api/tags", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ doc: DOC_SLUG, section_id: sectionId, tags, id })
+  });
+  return false;
+}
+
+// Execution metadata for an Implementation-tab section/item: which agent is
+// doing it, what the task is, how it'll be verified, and (once done) the
+// report of what actually happened. All four are optional and independent --
+// a section can have a task and no report yet (not started), or a report
+// with no verification spelled out (ad hoc check) -- render whatever is
+// present, nothing forces all four to show up together.
+function implementationMeta(target) {
+  const rows = [
+    ["Agent", target.agent_id, "font-mono text-indigo-700"],
+    ["Task", target.task, ""],
+    ["Verification", target.verification, ""],
+    ["Report", target.report, ""],
+  ].filter(([, value]) => value);
+  if (!rows.length) return "";
+  return `
+    <dl class="mt-3 space-y-1.5 text-sm bg-slate-50 border border-slate-200 rounded p-3">
+      ${rows.map(([label, value, cls]) => `
+        <div class="flex gap-2">
+          <dt class="font-semibold text-slate-500 shrink-0 w-24">${label}</dt>
+          <dd class="${cls}">${value}</dd>
+        </div>`).join("")}
+    </dl>`;
+}
+
+// An item is a discrete, separately-commentable thing living inside a section
+// (one option among several, one risk in a list, etc.) -- same shape as a
+// section, rendered smaller and indented. Wrapped in its own <details> so it
+// collapses independently of its parent section -- see applyCollapse().
+//
+// When to reach for a section's "items" array: when the section is really a
+// list of discrete things (options, risks, candidates) that each deserve
+// their own comment thread, instead of one comment box covering the whole
+// list.
+// A subthread item created in response to a specific comment carries that
+// comment's own server-assigned id in spawned_from_comment_id (see SKILL.md's
+// subthread-creation instructions -- doc.html never sets this field itself,
+// only renders it). We don't resolve/show the comment's text, just a small
+// backlink badge signalling the item didn't start from a blank slate.
+function spawnedFromBadge(i) {
+  if (!i.spawned_from_comment_id) return "";
+  return `<span class="inline-flex items-center gap-1 text-xs text-slate-400 font-normal" title="Spawned from a comment">↩ from comment</span>`;
+}
+
+function itemHtml(i) {
+  const nested = (i.items || []).map(itemHtml).join("");
+  return `
+    <div class="border-l-2 border-slate-200 pl-4 py-3" data-section-id="${i.id}">
+      <details data-collapse-id="${i.id}" open>
+        <summary class="font-semibold mb-2 cursor-pointer flex items-center gap-1 flex-wrap">
+          <span class="collapse-chevron">▸</span> ${i.title} ${statusBadges(i)} ${spawnedFromBadge(i)}
+        </summary>
+        <div class="prose prose-sm max-w-none mt-2">${i.html}</div>
+        ${implementationMeta(i)}
+        ${historyHtml(i)}
+        ${commentBlock(i)}
+        ${newSubthreadForm(i)}
+        ${nested ? `<div class="mt-6 space-y-5">${nested}</div>` : ""}
+      </details>
+    </div>`;
+}
+
+// Content of whichever of a section's tab-panes is currently active -- same
+// pieces a plain (non-tabbed) section renders, just scoped to one pane.
+function tabPaneHtml(pane) {
+  const items = (pane.items || []).map(itemHtml).join("");
+  return `
+    <div>
+      <div class="flex items-center gap-2 mb-2">${statusBadges(pane)}</div>
+      <div class="prose prose-sm max-w-none">${pane.html}</div>
+      ${implementationMeta(pane)}
+      ${historyHtml(pane)}
+      ${commentBlock(pane)}
+      ${newSubthreadForm(pane)}
+      ${items ? `<div class="mt-6 space-y-5">${items}</div>` : ""}
+    </div>`;
+}
+
+// Small per-section tab strip (Design / Implementation / Review, or whatever
+// section.tabs declares). Each section tracks its own active pane in
+// activeTabs[section.id] -- switching one section's tab never touches any
+// other section's state, which is the whole point.
+//
+// When to reach for a section's "tabs" array: when the document tracks a
+// design -> implementation -> review workflow and the user will keep working
+// on the same topics past the initial draft (a review audit, a running list
+// of findings), so each topic's view toggles independently of every other
+// topic's. A document-level tabs array switching the whole page at once is
+// an older shape this file no longer renders -- migrate such a doc to
+// per-section tabs instead of patching around it.
+function sectionTabBar(s) {
+  const tabs = s.tabs || [];
+  if (tabs.length <= 1) return "";
+  const active = activeTabs[s.id] || tabs[0].id;
+  return `
+    <div class="flex gap-1 mb-4 border-b border-slate-200">
+      ${tabs.map(t => `
+        <button
+          class="px-3 py-1.5 text-xs font-semibold rounded-t border-b-2 -mb-px ${t.id === active ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-700"}"
+          onclick="selectSectionTab(event, '${s.id}', '${t.id}')">${t.title}</button>`).join("")}
+    </div>`;
+}
+
+function activePane(s) {
+  const tabs = s.tabs || [];
+  if (!tabs.length) return null;
+  const activeId = activeTabs[s.id] || tabs[0].id;
+  return tabs.find(t => t.id === activeId) || tabs[0];
+}
+
+// Clicking a section's own tab button re-renders only that section's wrapper
+// div, straight from the already-fetched lastState -- no need to wait for or
+// force a poll, and every other section's DOM (and any comment box the user
+// is mid-typing into) is left completely alone.
+function selectSectionTab(event, sectionId, tabId) {
+  event.stopPropagation();
+  activeTabs[sectionId] = tabId;
+  if (!lastState) return;
+  const s = (lastState.sections || []).find(sec => sec.id === sectionId);
+  if (!s) return;
+  const wrapper = document.querySelector(`.section-wrap[data-wrap-id="${CSS.escape(sectionId)}"]`);
+  if (!wrapper) return;
+  wrapper.__json = JSON.stringify(s);
+  wrapper.innerHTML = sectionHtml(s);
+  runScripts(wrapper);
+  renderMermaid(wrapper);
+  applyCollapse(wrapper);
+}
+
+// v31: "Notatka wspólna" (shared note) -- the deliberate inverse of ADR
+// 0034's private notes: one global, per-doc note the agent MUST always read
+// (it rides along in GET /api/state as state.shared_note) and is never
+// notified about on write, vs. notes.json which the agent can never read at
+// all. A doc opts into this by creating a top-level section with this exact
+// id (same "reserved id" idiom layoutState already uses for its "main"
+// column) -- sectionHtml() special-cases that id to render a direct-edit
+// textarea+Save box instead of the normal comment-thread section, bound to
+// state.shared_note rather than the section's own .html/.comments (which a
+// notatka-wspolna section never actually uses). A doc with no such section
+// renders exactly as before.
+const SHARED_NOTE_SECTION_ID = "notatka-wspolna";
+
+// v38: view/edit toggle, mirroring noteSectionHtml()/noteEditSectionHtml()'s
+// existing pattern for private notes -- view mode renders the note's text as
+// markdown (via the same renderMarkdown()/.prose combo every other text
+// surface in this file already uses), edit mode is the original direct-edit
+// textarea+Save box. sharedNoteEditMode is a plain module-level flag (not
+// per-note like openNoteEditId, since there is only ever one shared note per
+// doc) toggled by editSharedNote()/cancelEditSharedNote() and folded into
+// datumKey() below so entering/leaving edit mode forces this section's
+// wrapper to rebuild.
+let sharedNoteEditMode = false;
+
+function sharedNoteSectionHtml(s) {
+  if (sharedNoteEditMode) return sharedNoteEditSectionHtml(s);
+  const note = lastState && lastState.shared_note;
+  const text = note ? note.text : "";
+  const savedLabel = note && note.updated_ts ? `Last saved ${relativeTimeLabel(note.updated_ts)}` : "Never saved";
+  return `
+    <article class="bg-indigo-50 rounded-lg border-2 border-indigo-300 p-5 mb-6" data-section-id="${s.id}">
+      <div class="flex items-center gap-2 mb-1 flex-wrap">
+        <span class="drag-handle cursor-grab text-indigo-300 hover:text-indigo-500 text-base" draggable="true" title="Drag to move between columns" onclick="event.stopPropagation()" ondragstart="event.dataTransfer.setData('text/plain', '${s.id}'); event.dataTransfer.effectAllowed='move';">⠿</span>
+        <span class="text-xl font-bold flex-1 text-indigo-900">${escapeHtml(s.title)}</span>
+        <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-indigo-200 text-indigo-800">Seen by Claude</span>
+        <button type="button" class="text-xs text-indigo-600 hover:text-indigo-800" onclick="editSharedNote()">Edit</button>
+      </div>
+      <p class="text-xs text-indigo-500 mb-2">Pinned note the agent always reads -- not private, not a comment thread.</p>
+      <div class="prose prose-sm max-w-none mb-2">${renderMarkdown(text)}</div>
+      <span class="text-xs text-indigo-400">${savedLabel}</span>
+    </article>`;
+}
+
+function sharedNoteEditSectionHtml(s) {
+  const note = lastState && lastState.shared_note;
+  const text = note ? note.text : "";
+  const savedLabel = note && note.updated_ts ? `Last saved ${relativeTimeLabel(note.updated_ts)}` : "Never saved";
+  return `
+    <article class="bg-indigo-50 rounded-lg border-2 border-indigo-300 p-5 mb-6" data-section-id="${s.id}">
+      <div class="flex items-center gap-2 mb-1 flex-wrap">
+        <span class="drag-handle cursor-grab text-indigo-300 hover:text-indigo-500 text-base" draggable="true" title="Drag to move between columns" onclick="event.stopPropagation()" ondragstart="event.dataTransfer.setData('text/plain', '${s.id}'); event.dataTransfer.effectAllowed='move';">⠿</span>
+        <span class="text-xl font-bold flex-1 text-indigo-900">${escapeHtml(s.title)}</span>
+        <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-indigo-200 text-indigo-800">Seen by Claude</span>
+      </div>
+      <p class="text-xs text-indigo-500 mb-2">Pinned note the agent always reads -- not private, not a comment thread.</p>
+      <form onsubmit="return submitSharedNote(event)">
+        <textarea name="text" data-live-bound="true" class="w-full border border-indigo-300 rounded px-3 py-2 text-sm bg-white min-h-[6rem]" placeholder="Pinned note for the agent…" oninput="autoGrowTextarea(this)">${escapeHtml(text)}</textarea>
+        <div class="flex items-center gap-3 mt-2">
+          <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">Save</button>
+          <button type="button" class="text-sm text-slate-500" onclick="cancelEditSharedNote()">Cancel</button>
+          <span class="text-xs text-indigo-400">${savedLabel}</span>
+        </div>
+      </form>
+    </article>`;
+}
+
+function editSharedNote() {
+  sharedNoteEditMode = true;
+  if (lastState) render(lastState);
+  autoGrowTextarea(document.querySelector(`[data-section-id="${CSS.escape(SHARED_NOTE_SECTION_ID)}"] textarea[name=text]`));
+}
+
+function cancelEditSharedNote() {
+  sharedNoteEditMode = false;
+  if (lastState) render(lastState);
+}
+
+async function submitSharedNote(event) {
+  event.preventDefault();
+  const form = event.target;
+  const text = form.querySelector("textarea[name=text]").value;
+  const btn = form.querySelector("button");
+  btn.disabled = true;
+  await fetch("/api/shared-note", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ doc: DOC_SLUG, text })
+  });
+  // /api/shared-note's response is just {"ok": true} -- no echoed note or
+  // version -- so updated_ts is approximated client-side here (the server
+  // always overwrites it with its own clock on every save, same idea as
+  // pendingComments' optimistic echo elsewhere in this file) purely so the
+  // "Last saved" label updates immediately instead of waiting out a full
+  // poll cycle; the next poll's real state.shared_note.updated_ts replaces it.
+  sharedNoteEditMode = false;
+  if (lastState) {
+    lastState.shared_note = { text, updated_ts: new Date().toISOString() };
+    render(lastState);
+  }
+  return false;
+}
+
+// Companion to newSectionForm()/newNoteForm() in the shared #new-section-
+// control row: a doc only gets the sharedNoteSectionHtml() treatment above
+// once it has a top-level section with the reserved id
+// SHARED_NOTE_SECTION_ID, and nothing created that section automatically --
+// the generic "+ Add a new section" flow can't, since it server-slugifies
+// the title (e.g. "Notatka wspólna" -> "notatka-wsp-lna", not our reserved
+// id). This button instead calls the dedicated POST /api/shared-note/section
+// {doc}, which is idempotent and always guarantees the reserved section
+// exists. render() hides this button once lastState.sections already has
+// that id, so it only ever shows for a doc that hasn't added one yet.
+function sharedNoteButtonHtml() {
+  return `<button type="button" id="add-shared-note-btn" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800" onclick="submitAddSharedNoteSection(this)">+ Add shared note</button>`;
+}
+
+async function submitAddSharedNoteSection(btn) {
+  btn.disabled = true;
+  await fetch("/api/shared-note/section", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ doc: DOC_SLUG })
+  });
+  // No optimistic local section insert here (unlike submitSharedNote()'s
+  // text echo) -- the next poll's state.sections will include it, and
+  // render()'s hasSharedNoteSection check then hides this button for good.
+  btn.disabled = false;
+}
+
+function sectionHtml(s) {
+  if (s.__note) return noteSectionHtml(s.__note);
+  if (s.id === SHARED_NOTE_SECTION_ID) return sharedNoteSectionHtml(s);
+  if (s.tabs) {
+    const pane = activePane(s);
+    return `
+      <article class="bg-white rounded-lg border border-slate-200 p-5 mb-6" data-section-id="${s.id}">
+        <details data-collapse-id="${s.id}" open>
+          <summary class="text-xl font-bold mb-3 cursor-pointer flex items-center gap-2 flex-wrap">
+            <span class="drag-handle cursor-grab text-slate-300 hover:text-slate-500 text-base" draggable="true" title="Drag to move between columns" onclick="event.stopPropagation()" ondragstart="event.dataTransfer.setData('text/plain', '${s.id}'); event.dataTransfer.effectAllowed='move';">⠿</span>
+            <span class="collapse-chevron">▸</span> ${s.title} ${tagChipsOrPending(s)} ${tagEditorHtml(s.id, s.tags)}
+          </summary>
+          ${sectionTabBar(s)}
+          ${pane ? tabPaneHtml(pane) : ""}
+        </details>
+      </article>`;
+  }
+  const items = (s.items || []).map(itemHtml).join("");
+  return `
+    <article class="bg-white rounded-lg border border-slate-200 p-5 mb-6" data-section-id="${s.id}">
+      <details data-collapse-id="${s.id}" open>
+        <summary class="text-xl font-bold mb-3 cursor-pointer flex items-center gap-2 flex-wrap">
+          <span class="drag-handle cursor-grab text-slate-300 hover:text-slate-500 text-base" draggable="true" title="Drag to move between columns" onclick="event.stopPropagation()" ondragstart="event.dataTransfer.setData('text/plain', '${s.id}'); event.dataTransfer.effectAllowed='move';">⠿</span>
+          <span class="collapse-chevron">▸</span> ${s.title} ${statusBadges(s)} ${tagChipsOrPending(s)} ${tagEditorHtml(s.id, s.tags)}
+        </summary>
+        <div class="prose prose-sm max-w-none">${s.html}</div>
+        ${implementationMeta(s)}
+        ${historyHtml(s)}
+        ${commentBlock(s)}
+        ${newSubthreadForm(s)}
+        ${items ? `<div class="mt-6 space-y-5">${items}</div>` : ""}
+      </details>
+    </article>`;
+}
+
+function currentSections(state) {
+  return state.sections || [];
+}
+
+// Collapse state survives a page reload via localStorage, keyed per-doc so
+// multiple docs in the same browser don't collide. Keyed within the doc by
+// each <details>'s data-collapse-id (section id, or item id).
+const COLLAPSE_KEY = "interactive-doc-collapse:" + "{{DOC_SLUG}}";
+
+function hashOf(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = (Math.imul(31, h) + str.charCodeAt(i)) | 0;
+  }
+  return h.toString(36);
+}
+
+function loadCollapseState() {
+  try {
+    return JSON.parse(localStorage.getItem(COLLAPSE_KEY)) || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveCollapseState(state) {
+  try {
+    localStorage.setItem(COLLAPSE_KEY, JSON.stringify(state));
+  } catch (e) {
+    // localStorage unavailable (private mode, quota) -- collapse state just won't persist.
+  }
+}
+
+// Applies/restores open-vs-collapsed on every <details data-collapse-id> found
+// inside container, right after it was (re)rendered. A section/item whose
+// content hash differs from what's stored forces itself open (it changed
+// since the user last looked, so the update must be visible) and overwrites
+// the stored hash; otherwise the user's own last manual choice wins.
+function applyCollapse(container) {
+  const state = loadCollapseState();
+  let changed = false;
+  container.querySelectorAll("[data-collapse-id]").forEach(el => {
+    const id = el.dataset.collapseId;
+    const hash = hashOf(el.innerHTML);
+    const entry = state[id];
+    if (!entry || entry.hash !== hash) {
+      el.open = true;
+      state[id] = { collapsed: false, hash };
+      changed = true;
+    } else {
+      el.open = !entry.collapsed;
+    }
+    if (!el.__collapseWired) {
+      el.__collapseWired = true;
+      el.addEventListener("toggle", () => {
+        const s = loadCollapseState();
+        s[id] = { collapsed: !el.open, hash: hashOf(el.innerHTML) };
+        saveCollapseState(s);
+      });
+    }
+  });
+  if (changed) saveCollapseState(state);
+}
+
+// Keyed d3 join by section id. Each wrapper div caches the JSON of the datum
+// it last rendered (`this.__json`) and only touches innerHTML when that
+// datum actually changed -- so typing into one section's comment box survives
+// a poll that only updated a different section. The cache key also folds in
+// the current unreadReplyIds set (not just the section data itself): the
+// server marks a reply read on the very poll right after it reports it as
+// unread, so unreadReplyIds goes non-empty-then-empty across two polls with
+// no other change to `state` at all -- without this, the "NEW" badge would
+// render once and then never clear until something else changed the section
+// (or the page was manually reloaded).
+function datumKey(d) {
+  // The last segment is which (if any) action form is open for *this*
+  // target -- "__new__" for a blank addNewAction() form, an action id for
+  // editAction(), or "" if none. Only open/close changes this (see
+  // addNewAction()/editAction()/closeActionForm(), which all set
+  // openActionForm then call render()); typing inside an open form does not
+  // touch openActionForm (see updateActionPreview()), so this key -- and
+  // therefore the DOM the form lives in -- stays stable while the user types,
+  // the same way an ordinary poll() tick wouldn't otherwise wipe out
+  // in-progress input.
+  return JSON.stringify(d) + "|" + Array.from(unreadReplyIds).sort().join(",") + "|" + JSON.stringify(pendingComments) + "|" + JSON.stringify(pendingTags[d.id] || null) + "|" + JSON.stringify(lastActions) + "|" + (openActionForm && openActionForm.targetId === d.id ? (openActionForm.action ? openActionForm.action.id : "__new__") : "") + "|" + (d.__note && d.__note.id === openNoteEditId ? "__note_edit__" : "") + "|" + (d.id === SHARED_NOTE_SECTION_ID ? JSON.stringify(lastState && lastState.shared_note) + "|" + (sharedNoteEditMode ? "__edit__" : "") : "");
+}
+
+// Visits every commentable target in the doc -- a plain section, each pane of
+// a tabbed section, and every item nested under any of those, at any depth --
+// the same traversal shape sectionHtml/tabPaneHtml/itemHtml already render.
+// Used to find and drop a pendingComments entry once the real comment with the
+// same id shows up in that target's own .comments from the server.
+function walkTargets(sections, cb) {
+  sections.forEach(s => {
+    if (s.tabs) {
+      s.tabs.forEach(pane => walkTarget(pane, cb));
+    } else {
+      walkTarget(s, cb);
+    }
+  });
+}
+function walkTarget(t, cb) {
+  cb(t);
+  (t.items || []).forEach(i => walkTarget(i, cb));
+}
+function purgeConfirmedPending(state) {
+  walkTargets(currentSections(state), t => {
+    const pending = pendingComments[t.id];
+    if (!pending || !pending.length) return;
+    const confirmedIds = new Set((t.comments || []).map(c => c.id));
+    const remaining = pending.filter(p => !confirmedIds.has(p.id));
+    if (remaining.length) pendingComments[t.id] = remaining;
+    else delete pendingComments[t.id];
+  });
+}
+
+// Same idea as purgeConfirmedPending() above but for a tag edit: tags are
+// section-level only, so this is a flat walk over state.sections rather than
+// the recursive walkTargets() traversal comments need. A section's own
+// tags_request_id (set by the watching Claude Code agent once it applies the
+// queued tag_request from a /api/tags POST) echoes back the client-supplied
+// id that submission sent -- once it matches, the optimistic placeholder has
+// been confirmed for real and can be dropped.
+function purgeConfirmedTags(state) {
+  (state.sections || []).forEach(s => {
+    const pending = pendingTags[s.id];
+    if (pending && s.tags_request_id === pending.id) delete pendingTags[s.id];
+  });
+}
+
+// Field-value preservation around an innerHTML rebuild -- same role as the
+// d3 keyed join's __json cache above: a rebuild only ever happens because
+// *this* section's own data actually changed, but the rebuild still wipes
+// any unsent text sitting in that section's own comment box (or an open
+// action-form's textarea/input -- see actionFormHtml()), so it has to be
+// captured and restored around the innerHTML write itself. Also needed now
+// that columns re-parent DOM nodes (moveSectionToColumn()): without this, a
+// section dragged to a new column while a comment/action form was mid-typed
+// would lose that text the moment its column-driven re-render ran.
+function fieldPath(el, container) {
+  const path = [];
+  let node = el;
+  while (node && node !== container) {
+    const parent = node.parentElement;
+    if (!parent) break;
+    const siblings = Array.from(parent.children).filter(c => c.tagName === node.tagName);
+    path.unshift(node.tagName + ":" + siblings.indexOf(node));
+    node = parent;
+  }
+  return path.join(">");
+}
+function captureFieldValues(container) {
+  const map = new Map();
+  const active = document.activeElement;
+  container.querySelectorAll("textarea, input[type=text]").forEach(el => {
+    if (!el.value) return;
+    // A "live-bound" field (so far just the shared-note textarea, see
+    // sharedNoteSectionHtml()) always pre-fills with whatever the server's
+    // current value is, not a blank draft a comment/action-form textarea
+    // starts as -- so it's *never* empty, and this capture/restore pass
+    // would otherwise reinstate its old (pre-rebuild) value over a fresh
+    // external edit on every single poll, permanently hiding any update
+    // made from another tab/window. Skip capturing it unless the user is
+    // actually typing in it right now (it's the focused element) -- then,
+    // same as any other field, their in-progress edit still survives an
+    // unrelated re-render.
+    if (el.dataset.liveBound && el !== active) return;
+    map.set(fieldPath(el, container), {
+      value: el.value,
+      focused: el === active,
+      selectionStart: el.selectionStart,
+      selectionEnd: el.selectionEnd,
+    });
+  });
+  // A subthread form's parent_comment_id (set by openSubthreadFor(), see
+  // bubble()) and its own open/hidden state live outside the text-field
+  // values captured above -- a comment/reply landing anywhere else in this
+  // same section still forces a full sectionHtml() rebuild here (datumKey()
+  // changes for the whole section, not just the item being replied to), so
+  // without this an open, anchored-but-not-yet-submitted subthread draft
+  // would silently lose its anchor and snap back to collapsed, with no sign
+  // to the user that anything changed (the typed title/message text alone
+  // would still be restored, same as before this existed).
+  container.querySelectorAll("input[name=parent_comment_id]").forEach(el => {
+    if (!el.value) return;
+    map.set(fieldPath(el, container), { value: el.value });
+  });
+  container.querySelectorAll("form[id^='new-subthread-'], button[id^='new-subthread-toggle-']").forEach(el => {
+    map.set(fieldPath(el, container), { hidden: el.classList.contains("hidden") });
+  });
+  return map;
+}
+function restoreFieldValues(container, map) {
+  if (!map.size) return;
+  container.querySelectorAll("textarea, input[type=text]").forEach(el => {
+    const saved = map.get(fieldPath(el, container));
+    if (saved === undefined || saved.value === undefined) return;
+    el.value = saved.value;
+    if (saved.focused) {
+      el.focus();
+      el.setSelectionRange(saved.selectionStart, saved.selectionEnd);
+    }
+  });
+  container.querySelectorAll("input[name=parent_comment_id]").forEach(el => {
+    const saved = map.get(fieldPath(el, container));
+    if (saved !== undefined && saved.value !== undefined) el.value = saved.value;
+  });
+  container.querySelectorAll("form[id^='new-subthread-'], button[id^='new-subthread-toggle-']").forEach(el => {
+    const saved = map.get(fieldPath(el, container));
+    if (saved !== undefined && saved.hidden !== undefined) el.classList.toggle("hidden", saved.hidden);
+  });
+}
+
+// Per-column section list, keyed d3 join -- same mechanism a single #sections
+// list used to run once, now run once per column against whichever top-level
+// sections are currently assigned to it. A section that changes column is
+// never destroyed/recreated by this join: moveSectionToColumn() physically
+// re-parents its existing wrapper <div> into the new column's container
+// *before* the next render() call, so by the time this join runs the node is
+// already sitting under the right parent with the same data-wrap-id -- d3
+// matches it as an update, not an enter, so its DOM (including anything
+// mid-typed in a comment box or an open action form) survives the move.
+function renderSectionsInto(container, sections) {
+  d3.select(container)
+    .selectAll("div.section-wrap")
+    .data(sections, d => d.id)
+    .join(
+      enter => enter.append("div").attr("class", "section-wrap").attr("data-wrap-id", d => d.id).each(function (d) {
+        this.__json = datumKey(d);
+        this.innerHTML = sectionHtml(d);
+        runScripts(this);
+        renderMermaid(this);
+        applyCollapse(this);
+      }),
+      update => update.each(function (d) {
+        const json = datumKey(d);
+        if (json !== this.__json) {
+          const saved = captureFieldValues(this);
+          this.__json = json;
+          this.innerHTML = sectionHtml(d);
+          runScripts(this);
+          renderMermaid(this);
+          applyCollapse(this);
+          restoreFieldValues(this, saved);
+        }
+      }),
+      exit => exit.remove()
+    );
+  // d3's join doesn't reorder existing DOM nodes to match a new data order on
+  // its own (only enter/update/exit) -- so a drag-driven reorder (or a
+  // section moving column) has to be applied explicitly here. Skipped unless
+  // the order actually drifted, for the same reason render()'s column
+  // reorder is conditional: appendChild() on an already-attached node always
+  // detaches+reattaches it, which would otherwise steal focus on every poll.
+  const currentOrder = Array.from(container.querySelectorAll(":scope > div.section-wrap")).map(el => el.dataset.wrapId);
+  const desiredOrder = sections.map(d => d.id);
+  if (currentOrder.join(",") !== desiredOrder.join(",")) {
+    desiredOrder.forEach(id => {
+      const el = container.querySelector(`:scope > div.section-wrap[data-wrap-id="${CSS.escape(id)}"]`);
+      if (el) container.appendChild(el);
+    });
+  }
+  // An empty column has nothing to hover/drop onto -- min-h-[4rem] on the
+  // container above gives it a real hit area even with zero sections, and
+  // this placeholder makes that area visible instead of looking broken.
+  let placeholder = container.querySelector(".column-empty-hint");
+  if (!sections.length) {
+    if (!placeholder) {
+      placeholder = document.createElement("div");
+      placeholder.className = "column-empty-hint text-xs text-slate-300 border border-dashed border-slate-200 rounded p-4 text-center";
+      placeholder.textContent = "Drop a section here";
+      container.appendChild(placeholder);
+    }
+  } else if (placeholder) {
+    placeholder.remove();
+  }
+}
+
+// Column layout survives a page reload via localStorage, same idiom as
+// COLLAPSE_KEY above -- which top-level section lives in which column, the
+// columns themselves (order + titles), and which columns are collapsed to a
+// narrow strip are all presentation, not content, so none of this touches
+// state.json.
+const LAYOUT_KEY = "interactive-doc-layout:" + "{{DOC_SLUG}}";
+function defaultLayoutState() {
+  return {
+    columns: ["main"],
+    titles: { main: "Main" },
+    assignment: {},
+    collapsed: {},
+    order: {},
+    widths: {},
+  };
+}
+function loadLayoutState() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LAYOUT_KEY));
+    if (!parsed || !Array.isArray(parsed.columns) || !parsed.columns.length) return defaultLayoutState();
+    return { columns: parsed.columns, titles: parsed.titles || {}, assignment: parsed.assignment || {}, collapsed: parsed.collapsed || {}, order: parsed.order || {}, widths: parsed.widths || {} };
+  } catch (e) {
+    return defaultLayoutState();
+  }
+}
+function saveLayoutState(state) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(state));
+  } catch (e) {
+    // localStorage unavailable (private mode, quota) -- layout just won't persist.
+  }
+}
+let layoutState = loadLayoutState();
+
+function slugifyColumnTitle(title) {
+  let slug = title.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!slug) slug = "col";
+  let candidate = slug, n = 2;
+  while (layoutState.columns.includes(candidate)) candidate = `${slug}-${n++}`;
+  return candidate;
+}
+
+// Manual drag-to-reorder within a column stores *just* the order of ids the
+// user has actually touched (layoutState.order[colId]) -- not a full list --
+// so a section that's never been dragged keeps falling in at its natural
+// document-order position relative to the others, instead of needing every
+// section pre-seeded into an order array up front.
+function effectiveColumnOrder(colId, sectionsInColumn) {
+  const ids = sectionsInColumn.map(s => s.id);
+  const explicit = (layoutState.order[colId] || []).filter(id => ids.includes(id));
+  const remaining = ids.filter(id => !explicit.includes(id));
+  return explicit.concat(remaining);
+}
+
+function groupSectionsByColumn(state) {
+  const groups = {};
+  layoutState.columns.forEach(c => groups[c] = []);
+  // An unassigned section always falls back to "main" specifically, not
+  // columns[0] -- otherwise adding a new column on the left (which unshifts
+  // it to the front of layoutState.columns) silently steals every
+  // unassigned section away from "main", leaving it empty with no warning.
+  const fallbackCol = layoutState.columns.includes("main") ? "main" : layoutState.columns[0];
+  const byId = {};
+  boardItems(state).forEach(s => {
+    const assigned = layoutState.assignment[s.id];
+    const col = (assigned && groups[assigned]) ? assigned : fallbackCol;
+    groups[col].push(s);
+    byId[s.id] = s;
+  });
+  layoutState.columns.forEach(col => {
+    groups[col] = effectiveColumnOrder(col, groups[col]).map(id => byId[id]);
+  });
+  return groups;
+}
+
+function currentColumnOf(sectionId) {
+  const assigned = layoutState.assignment[sectionId];
+  if (assigned && layoutState.columns.includes(assigned)) return assigned;
+  return layoutState.columns.includes("main") ? "main" : layoutState.columns[0];
+}
+
+// Per-column width control (requested after the "szerokosci" doc's owner
+// noticed every column shrinks evenly as more are added, with no way to
+// make one wider on purpose). "normal" reproduces exactly what every column
+// got before this existed (flex-grow 2, 22rem floor -- same ratio as the
+// old uniform `flex-1 min-w-[22rem]`, just expressed as a level so "wide"
+// and "narrow" can sit either side of it), so a doc whose stored
+// layoutState predates `widths` (or a column that's simply never been
+// toggled) renders identically to before. `minWidth` -- not just `grow` --
+// is what actually answers "can a column go off-screen": the outer
+// `#columns` row is already `overflow-x-auto`, so once the *sum* of the
+// columns' min-widths exceeds the viewport, the row genuinely overflows
+// and scrolls horizontally instead of ever being squeezed below that floor
+// -- "wide"'s 34rem floor is what lets a handful of columns push the total
+// past the screen on a normal window, not just claim more of the leftover
+// flex space the way a flex-grow-only approach would.
+const COLUMN_WIDTH_LEVELS = ["narrow", "normal", "wide"];
+const COLUMN_WIDTH_SPEC = {
+  narrow: { grow: 1, minWidth: "16rem", label: "N" },
+  normal: { grow: 2, minWidth: "22rem", label: "M" },
+  wide: { grow: 4, minWidth: "34rem", label: "W" },
+};
+function columnWidthLevel(colId) {
+  return layoutState.widths[colId] || "normal";
+}
+function cycleColumnWidth(colId) {
+  const current = columnWidthLevel(colId);
+  const next = COLUMN_WIDTH_LEVELS[(COLUMN_WIDTH_LEVELS.indexOf(current) + 1) % COLUMN_WIDTH_LEVELS.length];
+  layoutState.widths[colId] = next;
+  saveLayoutState(layoutState);
+  if (lastState) render(lastState);
+}
+
+// Built once per column id (cheap -- there are never more than a handful of
+// columns); the collapse-toggle/remove buttons and the drop target are wired
+// up here, on creation, rather than re-wired on every render.
+function buildColumnSkeleton(colId) {
+  const el = document.createElement("div");
+  el.className = "column flex flex-col";
+  el.dataset.columnId = colId;
+  el.innerHTML = `
+    <div class="column-header flex items-center justify-between gap-1 mb-2 px-1">
+      <button type="button" class="column-collapse-toggle text-slate-400 hover:text-indigo-600 text-xs shrink-0 px-1"></button>
+      <span class="column-title text-xs font-semibold uppercase tracking-wide text-slate-400 flex-1 truncate"></span>
+      <button type="button" class="column-width-toggle text-slate-400 hover:text-indigo-600 text-[10px] font-bold shrink-0 px-1 border border-slate-200 rounded"></button>
+      <button type="button" class="column-remove text-slate-300 hover:text-rose-600 text-xs shrink-0 px-1" title="Remove column">&times;</button>
+    </div>
+    <div class="column-sections space-y-3 min-h-[4rem] flex-1"></div>`;
+  el.querySelector(".column-collapse-toggle").addEventListener("click", () => toggleColumnCollapse(colId));
+  el.querySelector(".column-width-toggle").addEventListener("click", () => cycleColumnWidth(colId));
+  el.querySelector(".column-remove").addEventListener("click", () => removeColumn(colId));
+  const sectionsEl = el.querySelector(".column-sections");
+  sectionsEl.addEventListener("dragover", (e) => e.preventDefault());
+  sectionsEl.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const sectionId = e.dataTransfer.getData("text/plain");
+    if (!sectionId) return;
+    // Drop position within the column decides the insertion index: compare
+    // the cursor's y to the vertical midpoint of each existing section
+    // (excluding the one being dragged) and insert before the first one it's
+    // above -- or at the end if it's below all of them.
+    const wraps = Array.from(sectionsEl.querySelectorAll(":scope > div.section-wrap"))
+      .filter(w => w.dataset.wrapId !== sectionId);
+    let index = wraps.length;
+    for (let i = 0; i < wraps.length; i++) {
+      const rect = wraps[i].getBoundingClientRect();
+      if (e.clientY < rect.top + rect.height / 2) { index = i; break; }
+    }
+    moveSectionToColumn(sectionId, colId, index);
+  });
+  return el;
+}
+
+function updateColumnHeader(colEl, colId) {
+  const collapsed = !!layoutState.collapsed[colId];
+  const sectionsEl = colEl.querySelector(".column-sections");
+  const titleEl = colEl.querySelector(".column-title");
+  const widthToggle = colEl.querySelector(".column-width-toggle");
+  const level = columnWidthLevel(colId);
+  const spec = COLUMN_WIDTH_SPEC[level];
+  colEl.classList.toggle("w-8", collapsed);
+  colEl.classList.toggle("shrink-0", collapsed);
+  colEl.classList.toggle("overflow-hidden", collapsed);
+  // Replaces the old uniform `flex-1 min-w-[22rem]` classes with this
+  // column's own grow/min-width (see COLUMN_WIDTH_SPEC) -- set as inline
+  // style rather than toggled Tailwind classes because the value now varies
+  // per column/per level instead of being the same constant for every
+  // column.
+  if (collapsed) {
+    colEl.style.flexGrow = "";
+    colEl.style.flexShrink = "";
+    colEl.style.flexBasis = "";
+    colEl.style.minWidth = "";
+  } else {
+    colEl.style.flexGrow = spec.grow;
+    colEl.style.flexShrink = spec.grow;
+    colEl.style.flexBasis = "0%";
+    colEl.style.minWidth = spec.minWidth;
+  }
+  sectionsEl.classList.toggle("hidden", collapsed);
+  titleEl.style.writingMode = collapsed ? "vertical-rl" : "";
+  titleEl.textContent = layoutState.titles[colId] || colId;
+  colEl.querySelector(".column-collapse-toggle").textContent = collapsed ? "▸" : "◂";
+  widthToggle.textContent = spec.label;
+  widthToggle.title = `Column width: ${level} (click to cycle Narrow/Normal/Wide)`;
+  widthToggle.classList.toggle("hidden", collapsed);
+}
+
+function toggleColumnCollapse(colId) {
+  layoutState.collapsed[colId] = !layoutState.collapsed[colId];
+  saveLayoutState(layoutState);
+  if (lastState) render(lastState);
+}
+
+// "Add a column from any side" -- deliberately two buttons flanking the
+// whole row (far left / far right) rather than a per-column insert-here
+// control; a drag can already move any section into whichever column ends
+// up next to it, so this covers "from any side" without needing in-the-
+// middle insertion as a separate action.
+function addColumn(side) {
+  const title = prompt("Column name:");
+  if (!title || !title.trim()) return;
+  const id = slugifyColumnTitle(title.trim());
+  layoutState.titles[id] = title.trim();
+  if (side === "left") layoutState.columns.unshift(id);
+  else layoutState.columns.push(id);
+  saveLayoutState(layoutState);
+  if (lastState) render(lastState);
+}
+
+function removeColumn(colId) {
+  if (layoutState.columns.length <= 1) return;
+  const fallback = layoutState.columns.find(c => c !== colId);
+  Object.keys(layoutState.assignment).forEach(sid => {
+    if (layoutState.assignment[sid] === colId) layoutState.assignment[sid] = fallback;
+  });
+  layoutState.columns = layoutState.columns.filter(c => c !== colId);
+  delete layoutState.collapsed[colId];
+  delete layoutState.titles[colId];
+  delete layoutState.widths[colId];
+  saveLayoutState(layoutState);
+  if (lastState) render(lastState);
+}
+
+// index is where sectionId should land within colId's order, counting only
+// the *other* sections already there (see the dragover handler above). When
+// colId differs from the section's current column, the wrapper is also
+// re-parented here, before the next render() call -- renderSectionsInto()'s
+// d3 join is keyed per-container, so a node that isn't already a child of
+// the new container would otherwise be treated as destroy-in-old +
+// create-in-new instead of a same-node update, wiping any mid-typed text.
+function moveSectionToColumn(sectionId, colId, index) {
+  const prevCol = currentColumnOf(sectionId);
+  if (prevCol !== colId) {
+    const wrapper = document.querySelector(`.section-wrap[data-wrap-id="${CSS.escape(sectionId)}"]`);
+    const targetContainer = document.querySelector(`.column[data-column-id="${CSS.escape(colId)}"] .column-sections`);
+    if (wrapper && targetContainer) targetContainer.appendChild(wrapper);
+    layoutState.assignment[sectionId] = colId;
+  }
+  Object.keys(layoutState.order).forEach(c => {
+    layoutState.order[c] = layoutState.order[c].filter(id => id !== sectionId);
+  });
+  const destIds = lastState
+    ? groupSectionsByColumn(lastState)[colId].map(s => s.id).filter(id => id !== sectionId)
+    : [];
+  const clampedIndex = Math.max(0, Math.min(index, destIds.length));
+  destIds.splice(clampedIndex, 0, sectionId);
+  layoutState.order[colId] = destIds;
+  saveLayoutState(layoutState);
+  if (lastState) render(lastState);
+}
+
+// Column-aware replacement for the old single-#sections d3 join: builds/
+// updates the column skeletons (add/remove/reorder columns, collapse state)
+// and then renders each column's sections via renderSectionsInto() above,
+// which in turn uses this file's own (richer, v16) sectionHtml()/datumKey()
+// -- comments, tags, actions, pending-echo state, open action-forms -- not
+// the plainer versions column-layout's own source file used.
+function render(state) {
+  const groupBadge = document.getElementById("doc-group");
+  if (state.group) {
+    groupBadge.textContent = state.group;
+    groupBadge.classList.remove("hidden");
+  } else {
+    groupBadge.classList.add("hidden");
+  }
+  // Read-only listener list, same agent_id shape and wording index.html's
+  // docCardHtml() already uses for its "listening: <agent_id> ×" line --
+  // this copy just drops the "×" clear button, since clearing a listener
+  // stays an index.html-only action (POST /api/listeners/clear) per the
+  // "poprawki-ui" doc's own feature request: a doc should be able to show
+  // who's watching it without also being able to kick them out from here.
+  const listenersEl = document.getElementById("doc-listeners");
+  const listeners = state.listeners || [];
+  if (listeners.length === 0) {
+    listenersEl.classList.add("hidden");
+  } else {
+    listenersEl.textContent = `listening: ${listeners.map(l => l.agent_id).join(", ")}`;
+    listenersEl.classList.remove("hidden");
+  }
+  const addSharedNoteBtn = document.getElementById("add-shared-note-btn");
+  if (addSharedNoteBtn) {
+    const hasSharedNoteSection = currentSections(state).some(s => s.id === SHARED_NOTE_SECTION_ID);
+    addSharedNoteBtn.classList.toggle("hidden", hasSharedNoteSection);
+  }
+  const columnsRoot = document.getElementById("columns");
+  layoutState.columns.forEach(colId => {
+    if (!columnsRoot.querySelector(`.column[data-column-id="${CSS.escape(colId)}"]`)) {
+      columnsRoot.appendChild(buildColumnSkeleton(colId));
+    }
+  });
+  Array.from(columnsRoot.children).forEach(el => {
+    if (!layoutState.columns.includes(el.dataset.columnId)) el.remove();
+  });
+  // appendChild() on a node already in the DOM still detaches+reattaches it
+  // (even if its position doesn't actually change), which steals focus from
+  // any focused element inside it -- so this only touches the DOM when the
+  // order has actually drifted from layoutState.columns, not on every poll.
+  const currentOrder = Array.from(columnsRoot.children).map(el => el.dataset.columnId);
+  if (currentOrder.join(",") !== layoutState.columns.join(",")) {
+    layoutState.columns.forEach(colId => {
+      columnsRoot.appendChild(columnsRoot.querySelector(`.column[data-column-id="${CSS.escape(colId)}"]`));
+    });
+  }
+  const groups = groupSectionsByColumn(state);
+  layoutState.columns.forEach(colId => {
+    const colEl = columnsRoot.querySelector(`.column[data-column-id="${CSS.escape(colId)}"]`);
+    updateColumnHeader(colEl, colId);
+    renderSectionsInto(colEl.querySelector(".column-sections"), groups[colId]);
+  });
+  renderToc(state, groups);
+}
+
+// Every commentable target nested under top-level section `s` -- itself (or
+// each of its tabs' panes) plus every item at any depth under those, the
+// same traversal shape walkTargets()/walkTarget() already use for
+// pendingComments bookkeeping. Used below to roll a whole section's replies
+// (which can live on any of its items/panes, not just the section itself)
+// up into one "most recent reply" / "has anything unread" summary for the
+// ToC entry.
+function collectDescendantTargets(s) {
+  const targets = [];
+  if (s.tabs) {
+    (s.tabs || []).forEach(pane => walkTarget(pane, t => targets.push(t)));
+  } else {
+    walkTarget(s, t => targets.push(t));
+  }
+  return targets;
+}
+
+// Rolls up a top-level section's replies (possibly scattered across its
+// items/tab-panes) into what the ToC needs: the latest reply timestamp
+// (ts strings sort correctly as ISO 8601) and whether any of them is still
+// in unreadReplyIds -- the same set bubble() already uses for its "NEW"
+// badge, not a second unread computation.
+function sectionTocMeta(s) {
+  let lastTs = null;
+  let hasUnread = false;
+  collectDescendantTargets(s).forEach(t => {
+    (t.replies || []).forEach(r => {
+      if (r.ts && (!lastTs || r.ts > lastTs)) lastTs = r.ts;
+      if (r.id && unreadReplyIds.has(r.id)) hasUnread = true;
+    });
+  });
+  return { lastTs, hasUnread };
+}
+
+// Scrolls the page to a top-level section's wrapper (smooth, same as a
+// browser's native #anchor jump would feel) and opens it first if the user
+// had collapsed it -- jumping to a section only to land on its closed
+// summary line would defeat the point of a ToC entry showing you its latest
+// reply.
+function scrollToSection(sectionId) {
+  const wrapper = document.querySelector(`.section-wrap[data-wrap-id="${CSS.escape(sectionId)}"]`);
+  if (!wrapper) return;
+  const details = wrapper.querySelector(`details[data-collapse-id="${CSS.escape(sectionId)}"]`);
+  if (details && !details.open) details.open = true;
+  wrapper.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// "0h01"/"1h30" under a day, "Nd" once past 24h -- reasonably precise
+// without the visual width of a full ISO timestamp, which is what made the
+// ToC row cramped once a second line of tag/status chips (see
+// tocEntryMetaHtml() below) also needed to fit under a narrow (w-60) panel.
+// `ts` is one of this doc's existing naive-local ISO strings (no offset),
+// same as every other `new Date(r.ts)` comparison in this file already
+// assumes -- not re-litigating that convention here.
+function relativeTimeLabel(ts) {
+  const then = new Date(ts);
+  if (isNaN(then.getTime())) return "";
+  const totalMinutes = Math.floor(Math.max(0, Date.now() - then.getTime()) / 60000);
+  if (totalMinutes < 24 * 60) {
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return `${hours}h${String(minutes).padStart(2, "0")}`;
+  }
+  return `${Math.floor(totalMinutes / (24 * 60))}d`;
+}
+
+// v25: observability widget under the ToC panel, sourced from
+// GET /api/metrics?doc=<slug> (ADR 0027's collect_metrics.py cron, 5-minute
+// cadence). Pre-aggregated server-side -- this only formats for display.
+function formatLatencyMs(ms) {
+  if (ms === null || ms === undefined) return "–";
+  if (ms < 1000) return `${ms}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function formatTokens(n) {
+  return (n || 0).toLocaleString();
+}
+
+function tocMetricsAgentHtml(agentId, info) {
+  const hasLatest = info.metric_count > 0 && info.latest;
+  const ack = hasLatest ? formatLatencyMs(info.ack_latency_ms.latest) : "–";
+  const final = hasLatest ? formatLatencyMs(info.final_latency_ms.latest) : "–";
+  const tokens = formatTokens(info.total_tokens);
+  const errCount = (info.errors || []).length;
+  const errBadge = errCount
+    ? `<span class="text-rose-500" title="${errCount} metrics collection error(s) for this agent">⚠</span>`
+    : "";
+  return `
+    <div class="flex items-center justify-between gap-1 py-0.5">
+      <span class="truncate text-slate-500" title="${escapeHtml(agentId)}">${escapeHtml(agentId)}</span>
+      <span class="shrink-0 text-slate-700 whitespace-nowrap">${ack}/${final} · ${tokens}tok ${errBadge}</span>
+    </div>`;
+}
+
+function renderTocMetrics(metrics) {
+  const box = document.getElementById("toc-metrics");
+  if (!box) return;
+  const agents = (metrics && metrics.agents) || {};
+  const header = `<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Metrics <span class="font-normal normal-case text-slate-400">(ack/final · tokens)</span></div>`;
+  if (!Object.keys(agents).length) {
+    box.innerHTML = `${header}<div class="text-[10px] text-slate-400 mt-1">No metrics yet.</div>`;
+    return;
+  }
+  const rows = Object.entries(agents).map(([id, info]) => tocMetricsAgentHtml(id, info)).join("");
+  box.innerHTML = `${header}${rows}`;
+}
+
+// Matches ADR 0027's cron cadence -- collect_metrics.py only updates every
+// 5 minutes, so polling faster than that would just re-fetch the same data.
+const METRICS_POLL_MS = 5 * 60 * 1000;
+
+async function pollMetrics() {
+  try {
+    const res = await fetch(`/api/metrics?doc=${encodeURIComponent(DOC_SLUG)}`);
+    if (res.ok) renderTocMetrics(await res.json());
+  } catch (e) {
+    // transient fetch failure -- leave the widget showing whatever it last had
+  } finally {
+    setTimeout(pollMetrics, METRICS_POLL_MS);
+  }
+}
+
+// Picks which implementation_status to show as a ToC entry's one status
+// chip. Unlike tags (section-only, see tagChipsOrPending()), storage.py's
+// own _work_status_counts() comment says implementation_status "lives on
+// any target -- a section, item, or tab pane" -- in practice almost always
+// on a nested item/tab, not the top-level section itself (v23 originally
+// read only `s.implementation_status` directly, by wrongly assuming it
+// followed the same section-only rule as tags; that's why it never showed
+// up for most real sections). collectDescendantTargets(s) -- the same
+// walk sectionTocMeta() already uses for unread/timestamp -- gives every
+// candidate target (including `s` itself when it has no tabs). When more
+// than one target has a status set, the one with the latest own reply ts
+// wins: the same recency signal already driving the entry's own
+// timestamp, so "what status" and "how recent" answer the same underlying
+// question instead of two unrelated ones. A target with no replies yet
+// sorts last (empty string ts), not first -- a status nobody has engaged
+// with yet is less informative than one some reply already has.
+function pickMostRecentImplementationStatus(s) {
+  let best = null;
+  let bestTs = "";
+  collectDescendantTargets(s).forEach(t => {
+    if (!(t.implementation_status in IMPLEMENTATION_STATUS)) return;
+    const ts = (t.replies || []).reduce((max, r) => (r.ts && r.ts > max) ? r.ts : max, "");
+    if (best === null || ts > bestTs) {
+      best = t.implementation_status;
+      bestTs = ts;
+    }
+  });
+  return best;
+}
+
+// v26: "awaiting your input" (ADR 0033). Like implementation_status, this
+// lives on any target (section/item/tab, not section-only), set by an
+// agent directly on `awaiting_user_input: {active, note}`. Picks the most
+// recently-touched active one the same way pickMostRecentImplementationStatus
+// does, since the same "what" + "how recent" pairing applies here too.
+function pickAwaitingUserInput(s) {
+  let best = null;
+  let bestTs = "";
+  collectDescendantTargets(s).forEach(t => {
+    const a = t.awaiting_user_input;
+    if (!a || !a.active) return;
+    const ts = (t.replies || []).reduce((max, r) => (r.ts && r.ts > max) ? r.ts : max, "");
+    if (best === null || ts > bestTs) {
+      best = { note: a.note || null, targetId: t.id };
+      bestTs = ts;
+    }
+  });
+  return best;
+}
+
+// Finds a target (section, item, or tab pane) by id anywhere in the current
+// state tree, for clearAwaitingUserInput()'s optimistic local update below.
+function findTargetById(state, id) {
+  let found = null;
+  walkTargets(currentSections(state), t => { if (t.id === id) found = t; });
+  return found;
+}
+
+// Browser-side clear control the user explicitly asked for in ADR 0033's
+// grill-me (unlike discussion/implementation_status, which stay agent-only).
+// Clears optimistically (same pattern as submitTags()) so the control feels
+// instant instead of waiting a poll cycle, then POSTs to the real endpoint;
+// the next poll() reconciles if the optimistic guess was somehow wrong.
+async function clearAwaitingUserInput(targetId) {
+  if (lastState) {
+    const t = findTargetById(lastState, targetId);
+    if (t) t.awaiting_user_input = null;
+    render(lastState);
+  }
+  await fetch("/api/awaiting/clear", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ doc: DOC_SLUG, section_id: targetId })
+  });
+}
+
+// Per-section tags/implementation_status. Tags are section-only (see
+// tagChipsOrPending()), so `s.tags` is read directly; implementation_status
+// goes through pickMostRecentImplementationStatus() above instead, since it
+// can live on a descendant item/tab rather than `s` itself. Reuses
+// IMPLEMENTATION_STATUS's and tagColor()'s label/color data so a status or
+// tag always looks the same wherever it's shown, but with its own smaller
+// (text-[9px]) chip markup -- the existing statusBadge()/tagChips() chip
+// size is sized for the full-width article view, not a 240px ToC panel.
+function tocEntryMetaHtml(s) {
+  const statusMeta = IMPLEMENTATION_STATUS[pickMostRecentImplementationStatus(s)];
+  const statusChip = statusMeta
+    ? `<span class="inline-block px-1.5 py-0 rounded-full text-[9px] font-semibold whitespace-nowrap ${statusMeta.cls}">${statusMeta.label}</span>`
+    : "";
+  const tagChipsHtml = (s.tags || [])
+    .map(t => `<span class="inline-block px-1.5 py-0 rounded-full text-[9px] font-semibold whitespace-nowrap ${tagColor(t)}">${escapeHtml(t)}</span>`)
+    .join("");
+  if (!statusChip && !tagChipsHtml) return "";
+  return `<span class="flex flex-wrap items-center gap-1 pl-3 mt-0.5">${statusChip}${tagChipsHtml}</span>`;
+}
+
+// The dot slot is shared by two mechanically independent signals: unread
+// (meta.hasUnread, from unreadReplyIds -- auto-clears when the user views
+// the section, same as bubble()'s "NEW" badge) and "awaiting your input"
+// (ADR 0033 -- persists until explicitly cleared, by an agent or by the
+// browser control below). Deliberately not derived from one another (a
+// grill-me explicitly rejected that: it would lose the "saw it but haven't
+// responded yet" distinction) -- when both are true the dot just shows
+// both colors at once rather than picking one.
+function tocDotHtml(meta, awaiting) {
+  if (awaiting) {
+    const cls = meta.hasUnread ? "bg-amber-400 ring-2 ring-rose-400" : "bg-amber-400";
+    const titleParts = [awaiting.note, "Awaiting your input"].filter(Boolean);
+    return `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${cls}" title="${escapeHtml(titleParts.join(" -- "))}"></span>`;
+  }
+  return meta.hasUnread
+    ? `<span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" title="Unread replies"></span>`
+    : `<span class="w-1.5 h-1.5 shrink-0"></span>`;
+}
+
+// Small "x" next to the dot, shown only while awaiting_user_input is active.
+// A <span> rather than a <button>: this markup lives inside the ToC
+// entry's <a>, and nesting real interactive elements (button, another a)
+// inside an <a> is invalid HTML that some browsers handle inconsistently.
+// stopPropagation keeps the click from also triggering the <a>'s
+// scrollToSection() navigation.
+function tocAwaitingClearHtml(awaiting) {
+  if (!awaiting) return "";
+  return `<span
+      class="text-amber-600 hover:text-amber-800 text-[10px] font-bold leading-none shrink-0 cursor-pointer"
+      title="Clear &quot;awaiting your input&quot;"
+      onclick="event.preventDefault(); event.stopPropagation(); clearAwaitingUserInput('${awaiting.targetId}');">&#10005;</span>`;
+}
+
+// Two-line row: title/dot/timestamp on the first line (as before, just with
+// a shorter relative timestamp now), tag/status chips wrapping onto their
+// own second line only when a section actually has any -- this is what
+// keeps "name + timestamp already don't fit" from getting worse once chips
+// are added, instead of trying to cram everything onto one line.
+function tocEntryHtml(s) {
+  const meta = sectionTocMeta(s);
+  const awaiting = pickAwaitingUserInput(s);
+  const dot = tocDotHtml(meta, awaiting);
+  const clearBtn = tocAwaitingClearHtml(awaiting);
+  const tsHtml = meta.lastTs ? `<span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(relativeTimeLabel(meta.lastTs))}</span>` : "";
+  return `
+    <li>
+      <a href="#" class="block px-2 py-1 rounded hover:bg-slate-100"
+         onclick="event.preventDefault(); scrollToSection('${s.id}');">
+        <span class="flex items-center gap-1.5 ${meta.hasUnread || awaiting ? "font-semibold text-slate-800" : "text-slate-600"}">
+          ${dot}
+          <span class="truncate flex-1">${escapeHtml(s.title)}</span>
+          ${clearBtn}
+          ${tsHtml}
+        </span>
+        ${tocEntryMetaHtml(s)}
+      </a>
+    </li>`;
+}
+
+// Mirrors render()'s own column loop (same `groups` it just computed, same
+// layoutState.columns order) so the ToC always reflects the live column
+// layout a section currently sits in, without walking state.sections itself
+// or keeping any ToC-specific notion of "where is this section" -- a drag
+// that moves a section to a different column already calls render(), which
+// is this function's only caller.
+function renderToc(state, groups) {
+  const nav = document.getElementById("toc");
+  if (!nav) return;
+  const sections = layoutState.columns.map(colId => {
+    // Notes (see boardItems()) share groups[colId] with real sections so they
+    // get the same column/drag treatment, but they have no comment thread,
+    // unread state, or tags for tocEntryHtml()/sectionTocMeta() to read --
+    // filtered out here so the ToC stays a pure index of state.json content.
+    const inColumn = (groups[colId] || []).filter(s => !s.__note);
+    if (!inColumn.length) return "";
+    const title = layoutState.titles[colId] || colId;
+    return `
+      <div class="mb-3">
+        <div class="text-[10px] uppercase tracking-wide text-slate-400 mb-1 px-2">${escapeHtml(title)}</div>
+        <ul class="space-y-0.5">${inColumn.map(tocEntryHtml).join("")}</ul>
+      </div>`;
+  }).join("");
+  nav.innerHTML = `<div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2 px-2">Contents</div>${sections}`;
+}
+
+// relativeTimeLabel() turns a fixed timestamp into a string like "5m ago" --
+// accurate only at the instant it's computed. render()/renderToc() recompute
+// it on every state poll, but that poll only fires on its own 2.5s cadence
+// (and is skipped entirely while the tab is backgrounded/throttled), so a
+// label can visibly sit stale for a while with nothing in the ToC itself
+// having changed. This timer re-renders *just* the ToC -- not the whole
+// board, no network call -- on its own independent cadence purely so those
+// labels keep ticking forward even when nothing else does.
+const TOC_CLOCK_MS = 30000;
+setInterval(() => {
+  if (lastState) renderToc(lastState, groupSectionsByColumn(lastState));
+}, TOC_CLOCK_MS);
+
+const DOC_SLUG = "{{DOC_SLUG}}";
+
+async function poll() {
+  try {
+    const [res, actionsRes] = await Promise.all([
+      fetch("/api/state?doc=" + encodeURIComponent(DOC_SLUG)),
+      fetch("/api/actions?doc=" + encodeURIComponent(DOC_SLUG)),
+    ]);
+    const state = await res.json();
+    unreadReplyIds = new Set(state._unread_reply_ids || []);
+    lastState = state;
+    lastVersion = state.version;
+    try {
+      lastActions = await actionsRes.json();
+    } catch (e) {
+      // leave lastActions as whatever it was -- a transient actions fetch
+      // failure shouldn't blank out buttons that were already showing.
+    }
+    purgeConfirmedPending(state);
+    purgeConfirmedTags(state);
+    render(state);
+    document.getElementById("status").textContent = `live — v${state.version}`;
+  } catch (e) {
+    document.getElementById("status").textContent = "disconnected — retrying…";
+  } finally {
+    setTimeout(poll, POLL_MS);
+  }
+}
+
+// Shared by submitComment() (manual typing) and triggerAction() (an action
+// button) -- both end up here, so an action click gets the exact same
+// optimistic pending-echo treatment and the exact same /api/comment POST a
+// hand-typed comment gets, just with a predefined `text` instead of one read
+// from a textarea.
+async function postCommentText(sectionId, text) {
+  const id = crypto.randomUUID ? crypto.randomUUID() : ("c" + Date.now() + Math.random().toString(16).slice(2));
+  const ts = new Date().toISOString();
+  if (!pendingComments[sectionId]) pendingComments[sectionId] = [];
+  pendingComments[sectionId].push({ id, text, ts });
+  if (lastState) render(lastState);
+  await fetch("/api/comment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ doc: DOC_SLUG, section_id: sectionId, text, id })
+  });
+}
+
+async function submitComment(event, sectionId) {
+  event.preventDefault();
+  const input = event.target.querySelector("textarea");
+  const text = input.value.trim();
+  if (!text) return false;
+  input.value = "";
+  input.disabled = true;
+  await postCommentText(sectionId, text);
+  return false;
+}
+
+// One fetch + one re-render, outside the regular poll cadence -- called right
+// after this browser's own add/promote call so the result shows up without
+// waiting out POLL_MS (other browsers/sessions still just pick it up on their
+// next regular poll, same as any other change).
+async function refreshActions() {
+  try {
+    const res = await fetch("/api/actions?doc=" + encodeURIComponent(DOC_SLUG));
+    lastActions = await res.json();
+    if (lastState) render(lastState);
+  } catch (e) {
+    // next regular poll will pick it up
+  }
+}
+
+function triggerAction(sectionId, actionId) {
+  const action = (lastActions || []).find(a => a.id === actionId);
+  if (!action) return;
+  postCommentText(sectionId, action.text);
+}
+
+function promoteAction(actionId) {
+  fetch("/api/actions/promote", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: actionId, doc: DOC_SLUG })
+  }).then(refreshActions);
+}
+
+// Opens target's subthread form already anchored to a specific comment/reply
+// (called from a bubble's "reply as subthread" link -- see bubble() above),
+// instead of the blank/unanchored form "+ Start a new sub-thread" opens.
+function openSubthreadFor(targetId, commentId) {
+  const form = document.getElementById("new-subthread-" + targetId);
+  const toggle = document.getElementById("new-subthread-toggle-" + targetId);
+  if (!form) return;
+  form.querySelector("[name=parent_comment_id]").value = commentId;
+  form.classList.remove("hidden");
+  if (toggle) toggle.classList.add("hidden");
+  const titleInput = form.querySelector("input[type=text]");
+  if (titleInput) titleInput.focus();
+}
+
+async function submitNewSubthread(event, parentId) {
+  event.preventDefault();
+  const titleInput = event.target.querySelector("input[type=text]");
+  const textInput = event.target.querySelector("textarea");
+  const parentCommentId = event.target.querySelector("[name=parent_comment_id]").value;
+  const title = titleInput.value.trim();
+  const text = textInput.value.trim();
+  if (!title || !text) return false;
+  const fields = Array.from(event.target.querySelectorAll("input, textarea, button"));
+  fields.forEach(el => el.disabled = true);
+  const body = { doc: DOC_SLUG, section_id: parentId, text, new_item_title: title };
+  if (parentCommentId) body.parent_comment_id = parentCommentId;
+  await fetch("/api/comment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  event.target.querySelector("[name=parent_comment_id]").value = "";
+  titleInput.value = "";
+  textInput.value = "";
+  fields.forEach(el => el.disabled = false);
+  event.target.classList.add("hidden");
+  const toggle = document.getElementById("new-subthread-toggle-" + parentId);
+  if (toggle) toggle.classList.remove("hidden");
+  return false;
+}
+
+async function submitNewSection(event) {
+  event.preventDefault();
+  const titleInput = event.target.querySelector("input[type=text]");
+  const textInput = event.target.querySelector("textarea");
+  const title = titleInput.value.trim();
+  const text = textInput.value.trim();
+  if (!title || !text) return false;
+  const fields = Array.from(event.target.querySelectorAll("input, textarea, button"));
+  fields.forEach(el => el.disabled = true);
+  await fetch("/api/comment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ doc: DOC_SLUG, section_id: "__doc__", text, new_section_title: title })
+  });
+  titleInput.value = "";
+  textInput.value = "";
+  fields.forEach(el => el.disabled = false);
+  event.target.classList.add("hidden");
+  document.getElementById("new-section-toggle").classList.remove("hidden");
+  return false;
+}
+
+// Image attachments (ADR 0037) -- comment forms, reply/subthread forms, the
+// new-section form, and both private-note forms all carry a textarea marked
+// data-attachable="true" plus this same attachControlHtml() snippet (a
+// paperclip file-input fallback + an inline error slot) right in their own
+// markup. Three input methods all end up at the same uploadAttachment()
+// call: (1) drag&drop and (2) paste are wired exactly once below via
+// document-level delegation -- these forms get rebuilt by d3 joins/innerHTML
+// rewrites constantly, so per-element listeners would need re-wiring on
+// every re-render, which a delegated listener on `document` sidesteps
+// entirely; (3) the <input type=file> is wired inline via onchange since
+// it's a fresh, stable element each time its own form markup is built.
+// A successful upload splices `![](<url>)` into the textarea at the caret
+// (or appends, if nothing has focus) -- marked.js already renders images in
+// comment/reply/note bodies, so no renderer change was needed for this.
+function attachControlHtml() {
+  return `<label class="shrink-0 inline-flex items-center cursor-pointer text-slate-400 hover:text-indigo-600 text-base" title="Attach image"><span aria-hidden="true">📎</span><input type="file" accept="image/*" class="hidden" onchange="handleAttachmentPick(event)"></label><span class="attach-error text-xs text-rose-500 hidden"></span>`;
+}
+
+function showAttachError(textarea, message) {
+  const slot = textarea.closest("form")?.querySelector(".attach-error");
+  if (!slot) return;
+  slot.textContent = message;
+  slot.classList.remove("hidden");
+}
+
+function clearAttachError(textarea) {
+  const slot = textarea.closest("form")?.querySelector(".attach-error");
+  if (slot) slot.classList.add("hidden");
+}
+
+// Splices `text` in at the current selection (replacing it, same as typing
+// would), or appends it if the textarea has no selection/focus -- e.g. a
+// drag&drop landing on an unfocused textarea still has a real caret
+// position from the last time it was focused, selectionStart/End default to
+// the end of the text for a textarea that's never been focused at all.
+function insertTextAtCursor(textarea, text) {
+  const start = textarea.selectionStart ?? textarea.value.length;
+  const end = textarea.selectionEnd ?? textarea.value.length;
+  const before = textarea.value.slice(0, start);
+  const after = textarea.value.slice(end);
+  const insert = (before.length > 0 && !before.endsWith("\n") ? "\n" : "") + text;
+  textarea.value = before + insert + after;
+  const pos = (before + insert).length;
+  textarea.selectionStart = textarea.selectionEnd = pos;
+  textarea.focus();
+}
+
+async function uploadAttachment(file) {
+  const form = new FormData();
+  form.append("doc", DOC_SLUG);
+  form.append("file", file);
+  const res = await fetch("/api/attachment", { method: "POST", body: form });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || `upload failed (${res.status})`);
+  }
+  return data.url;
+}
+
+// Only image/* is ever accepted (the <input>'s own `accept` attribute and
+// this check are both just a first line of defense -- the server is the
+// real gate per ADR 0037), uploaded one at a time so a multi-file paste/drop
+// still inserts each image in a stable, deterministic order.
+async function attachFilesToTextarea(textarea, files) {
+  const images = Array.from(files).filter(f => f.type.startsWith("image/"));
+  if (!images.length) {
+    showAttachError(textarea, "only image uploads are supported");
+    return;
+  }
+  clearAttachError(textarea);
+  for (const file of images) {
+    try {
+      const url = await uploadAttachment(file);
+      // url is hub-root-relative (e.g. "za-czniki/attachments/<uuid>.png"), the
+      // same value that gets stored in state.json/comments.jsonl for the
+      // Read-tool-based agent workflow (SKILL.md) -- it must stay that way.
+      // A browser <img src> resolves a relative path against the current
+      // page's own directory though (/za-czniki/doc.html -> /za-czniki/),
+      // so only here, in the markdown we splice into the textarea, add a
+      // leading slash to make it absolute from the hub root.
+      insertTextAtCursor(textarea, `![](/${url})`);
+    } catch (err) {
+      showAttachError(textarea, err.message || "upload failed");
+    }
+  }
+}
+
+function handleAttachmentPick(event) {
+  const input = event.target;
+  const textarea = input.closest("form")?.querySelector("textarea[data-attachable]");
+  const files = input.files;
+  input.value = "";
+  if (!textarea || !files || !files.length) return;
+  attachFilesToTextarea(textarea, files);
+}
+
+document.addEventListener("paste", event => {
+  const textarea = event.target.closest && event.target.closest("textarea[data-attachable]");
+  if (!textarea) return;
+  const items = Array.from(event.clipboardData?.items || []);
+  const files = items.filter(it => it.kind === "file" && it.type.startsWith("image/")).map(it => it.getAsFile());
+  if (!files.length) return;
+  event.preventDefault();
+  attachFilesToTextarea(textarea, files);
+});
+
+document.addEventListener("dragover", event => {
+  if (event.target.closest && event.target.closest("textarea[data-attachable]")) {
+    event.preventDefault();
+  }
+});
+
+document.addEventListener("drop", event => {
+  const textarea = event.target.closest && event.target.closest("textarea[data-attachable]");
+  if (!textarea) return;
+  event.preventDefault();
+  const files = event.dataTransfer?.files;
+  if (!files || !files.length) return;
+  attachFilesToTextarea(textarea, files);
+});
+
+document.getElementById("new-section-control").innerHTML = newSectionForm() + newNoteForm() + sharedNoteButtonHtml();
+document.getElementById("add-column-left").addEventListener("click", () => addColumn("left"));
+document.getElementById("add-column-right").addEventListener("click", () => addColumn("right"));
+
+poll();
+pollMetrics();
+pollNotes();
+</script>
+</body>
+</html>

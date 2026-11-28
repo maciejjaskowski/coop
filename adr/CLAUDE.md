@@ -1,0 +1,1 @@
+A good ADR is not time-relative or code-relative.

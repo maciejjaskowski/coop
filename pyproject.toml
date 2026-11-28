@@ -1,0 +1,10 @@
+[tool.ty.rules]
+# ty's defaults leave several soundness/strictness checks off; these are the
+# ones that caught real issues in server.py/scripts during the initial
+# strict-mode sweep, promoted to error so they stay enforced going forward.
+missing-type-argument = "error"
+redundant-condition-strict = "error"
+truthiness-test-of-none-union = "error"
+unsound-return = "error"
+unsound-assignment = "error"
+unsound-yield = "error"

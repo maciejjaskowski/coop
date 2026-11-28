@@ -1,0 +1,27 @@
+repos:
+  - repo: local
+    hooks:
+      - id: test-speed-budget
+        name: test speed budget (agents/TESTING.md)
+        entry: python3 scripts/check_test_speed.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: adr-test-coverage
+        name: ADR test coverage (agents/TESTING.md)
+        entry: python3 scripts/check_adr_test_coverage.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: ty-type-check
+        name: ty type check (strict)
+        entry: .venv/bin/ty check src scripts
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: tach-check
+        name: tach module boundaries (ADR 0025)
+        entry: .venv/bin/tach check
+        language: system
+        pass_filenames: false
+        always_run: true

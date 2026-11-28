@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Archived threads</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans leading-relaxed">
+<div class="max-w-2xl mx-auto px-6 py-10">
+  <h1 class="text-3xl font-bold mb-6">Archived threads</h1>
+  <div id="list" class="space-y-3"></div>
+  <p id="empty" class="text-slate-400 text-sm hidden">No archived threads.</p>
+  <a href="/" class="block mt-6 text-xs text-slate-400 hover:text-indigo-600">← Back to threads</a>
+</div>
+<script>
+async function load() {
+  const res = await fetch("/api/docs?archived=1");
+  const docs = await res.json();
+  const list = document.getElementById("list");
+  if (docs.length === 0) {
+    document.getElementById("empty").classList.remove("hidden");
+    return;
+  }
+  list.innerHTML = docs.map(d => {
+    const groupTag = d.group ? `<span class="inline-block text-[10px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-100 rounded px-1.5 py-0.5 ml-2 align-middle">${d.group}</span>` : "";
+    return `
+    <div class="flex items-start justify-between gap-3 bg-white border border-slate-200 rounded-lg px-5 py-4 hover:border-indigo-400">
+      <div class="min-w-0">
+        <a href="/${d.slug}/doc.html">
+          <span class="font-semibold text-indigo-700">${d.title}</span>
+          <span class="text-slate-400 text-xs ml-2">/${d.slug}/</span>
+        </a>
+        ${groupTag}
+      </div>
+      <button type="button" data-doc="${d.slug}" class="unarchive-doc shrink-0 text-xs text-slate-400 hover:text-indigo-600">Unarchive</button>
+    </div>`;
+  }).join("");
+  list.querySelectorAll(".unarchive-doc").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      await fetch("/api/docs/archive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ doc: btn.dataset.doc, archived: false }),
+      });
+      load();
+    });
+  });
+}
+load();
+setInterval(load, 3000);
+</script>
+</body>
+</html>
