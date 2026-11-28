@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- interactive-doc template version: 39 (2026-11-28). Bump this whenever this file's
+<!-- interactive-doc template version: 40 (2026-11-28). Bump this whenever this file's
      behavior changes (new render function, new state.json field it understands, a fix
      like runScripts). A doc's own copy keeps whatever number it was copied at -- if a
      doc's copy reports a lower number than this file's current one, its copy is behind
@@ -1779,22 +1779,30 @@ function renderSectionsInto(container, sections) {
     .data(sections, d => d.id)
     .join(
       enter => enter.append("div").attr("class", "section-wrap").attr("data-wrap-id", d => d.id).each(function (d) {
-        this.__json = datumKey(d);
-        this.innerHTML = sectionHtml(d);
-        runScripts(this);
-        renderMermaid(this);
-        applyCollapse(this);
-      }),
-      update => update.each(function (d) {
-        const json = datumKey(d);
-        if (json !== this.__json) {
-          const saved = captureFieldValues(this);
-          this.__json = json;
+        try {
+          this.__json = datumKey(d);
           this.innerHTML = sectionHtml(d);
           runScripts(this);
           renderMermaid(this);
           applyCollapse(this);
-          restoreFieldValues(this, saved);
+        } catch (err) {
+          console.error("section render failed for", d.id, err);
+        }
+      }),
+      update => update.each(function (d) {
+        try {
+          const json = datumKey(d);
+          if (json !== this.__json) {
+            const saved = captureFieldValues(this);
+            this.__json = json;
+            this.innerHTML = sectionHtml(d);
+            runScripts(this);
+            renderMermaid(this);
+            applyCollapse(this);
+            restoreFieldValues(this, saved);
+          }
+        } catch (err) {
+          console.error("section render failed for", d.id, err);
         }
       }),
       exit => exit.remove()
