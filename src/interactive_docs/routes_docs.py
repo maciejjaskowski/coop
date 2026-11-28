@@ -1,8 +1,9 @@
 """/api/docs (list/create), /api/docs/archive, /api/state, /api/metrics,
 /api/instructions, and the static-page routes (ADR 0025).
 
-May depend on models.py, storage.py, and groups.py, but not on
-routes_comments.py or routes_actions.py.
+May depend on models.py, storage.py, groups.py, and attachments.py (needed
+only for IMAGE_EXTENSIONS, to decide the catch-all's Content-Disposition
+behavior per ADR 0040), but not on routes_comments.py or routes_actions.py.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 
-from interactive_docs import groups, storage
+from interactive_docs import attachments, groups, storage
 from interactive_docs.models import ArchiveDocRequest, CreateDocRequest, DocState, DocTarget
 
 router = APIRouter()
@@ -270,4 +271,17 @@ def serve_doc_asset(full_path: str):
         return JSONResponse(status_code=404, content={"error": "not found"})
     if not target.is_relative_to(storage.DATA_DIR) or not target.is_file():
         return JSONResponse(status_code=404, content={"error": "not found"})
+    # ADR 0040: a file under <slug>/uploads/ is browser-uploaded, not
+    # agent-authored, so it's served as a forced download unless its
+    # extension is one of the original trusted image types
+    # (attachments.IMAGE_EXTENSIONS) -- those keep rendering inline exactly
+    # as before, matching the user's own expectation for pasted screenshots.
+    # Any other upload type (csv, pdf, html, log, zip, ...) can never execute
+    # or render inline the way an agent-authored <slug>/attachments/ file
+    # does. Checked by relative path shape (the second path component under
+    # DATA_DIR), not by content-type (not available at serve time).
+    relative_parts = target.relative_to(storage.DATA_DIR).parts
+    is_upload = len(relative_parts) >= 2 and relative_parts[1] == "uploads"
+    if is_upload and target.suffix.lower() not in attachments.IMAGE_EXTENSIONS:
+        return FileResponse(target, headers={"Content-Disposition": "attachment"})
     return FileResponse(target)

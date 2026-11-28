@@ -1,6 +1,13 @@
 # 0037. Image attachments are uploaded via a dedicated endpoint and stored as plain files, referenced by markdown image syntax
 
-Status: Accepted
+Status: Partially superseded by [0040](0040-user-uploads-any-type-separate-directory-forced-download.md)
+-- the image-only content-type allow-list, the `<slug>/attachments/` storage
+location for browser uploads, and the 415 response belong to
+[0040](0040-user-uploads-any-type-separate-directory-forced-download.md), not
+this ADR. The two-field `multipart/form-data` shape (`doc`+`file`), the
+server-generated uuid4 filename (never the browser-supplied original name),
+the 400/404/413 error shapes, and "no new static mount, served by the
+existing catch-all" belong to both ADRs equally and are not in conflict.
 
 ## Context
 

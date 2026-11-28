@@ -25,9 +25,16 @@ subdirectory of DATA_DIR (see the code/data split note below):
                                      creates/advances tasks (new/in-progress/review) through
                                      POST /api/tasks and POST /api/tasks/{id}/status; only the
                                      browser may set "done", via POST /api/tasks/{id}/complete
-  <DATA_DIR>/<slug>/attachments/   uploaded screenshots (ADR 0037), one uuid4-named file
-                                     per upload, referenced by markdown image syntax in
-                                     whatever comment/section/note text embeds them
+  <DATA_DIR>/<slug>/attachments/   agent-authored files, written directly by Claude
+                                     Code via its own file-edit tool (same convention as
+                                     state.json), never through an HTTP route -- served
+                                     inline, unrestricted, because the agent is trusted
+  <DATA_DIR>/<slug>/uploads/       browser-uploaded files (ADR 0037, widened by ADR 0040),
+                                     one uuid4-named file per upload, any type, referenced
+                                     by markdown syntax in whatever comment/section/note
+                                     text embeds them -- always served with
+                                     Content-Disposition: attachment (ADR 0040), so a
+                                     user upload can never execute/render inline
 
 A "group" is just a label a doc is created with (e.g. "cloudai") -- it does not change
 how comments flow (still one comments.jsonl per doc, as always). What it adds is a way

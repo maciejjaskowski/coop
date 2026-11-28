@@ -1,43 +1,56 @@
-"""Image attachments (ADR 0037): screenshots pasted/dropped while composing
-a comment, reply, section, item, or note, uploaded via POST /api/attachment
-(routes_attachments.py) and referenced afterwards by ordinary markdown image
-syntax in that target's own text. Exclusively browser-initiated -- no
-agent-facing route in this package ever writes here; the agent only ever
-reads an attachment's bytes directly off disk via its own Read tool, once a
-path to one appears in markdown text it already reads.
+"""User uploads (ADR 0037, ADR 0040): any file a human pastes/drops while
+composing a comment, reply, section, item, or note, uploaded via
+POST /api/attachment (routes_attachments.py) and referenced afterwards by
+ordinary markdown syntax in that target's own text. Exclusively
+browser-initiated -- no agent-facing route in this package ever writes here;
+the agent only ever reads an uploaded file's bytes directly off disk via its
+own Read tool, once a path to one appears in markdown text it already reads.
 
-Depends on storage.py for its shared DATA_DIR/_doc_dir/_write_lock, same
-shared-helper reuse notes.py already follows -- one-directional: storage.py
-itself has no attachment-related code and does not import this module.
+Deliberately separate from `<slug>/attachments/`, which the agent itself
+writes to directly (its own file-edit convention, not through this module or
+any HTTP route) and which is served inline, unrestricted, because the agent
+is a trusted author. This module's directory, `<slug>/uploads/`, holds
+browser-uploaded files instead -- any type, not just images (ADR 0040). Of
+those, the original image types (`IMAGE_EXTENSIONS`, the same five kinds this
+endpoint used to exclusively accept) keep rendering inline exactly as before
+-- the user wants pasted screenshots to look the same as always. Every other
+newly-widened type (csv, pdf, html, log, zip, ...) is always served as a
+forced download (routes_docs.py's catch-all sets Content-Disposition:
+attachment for any non-image path under a doc's uploads/), so a file whose
+type wasn't already trusted for inline rendering can never execute in the
+browser.
 """
 
 from __future__ import annotations
 
+import re
 import uuid
 from pathlib import Path
 
 from interactive_docs import storage
 
-# Screenshots only (ADR 0037's scope), not arbitrary files -- checked against
-# the upload's declared content-type, the only signal available at save time.
-# This is the feature's scope boundary, not a security sandbox: a client
-# that lies about its content-type is still writing an arbitrary blob to a
-# uuid4-named file with one of these extensions.
-ALLOWED_CONTENT_TYPES = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/gif": ".gif",
-    "image/webp": ".webp",
-    "image/svg+xml": ".svg",
-}
-
 # Purely a disk-protection safety net (ADR 0037), not a product-facing
-# restriction -- no real screenshot is expected to come anywhere close.
+# restriction -- no real upload is expected to come anywhere close. Applies
+# regardless of file type (ADR 0040 widened accepted types but did not touch
+# this cap).
 MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
 
+# The pre-0040 image-only allow-list, kept as the set of extensions that keep
+# rendering inline (no forced download) under <slug>/uploads/ -- ADR 0040's
+# carve-out for the original screenshot-paste use case. Checked by the
+# stored file's extension (routes_docs.py has no other signal available at
+# serve time, only the file already on disk).
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 
-class UnsupportedContentType(ValueError):
-    pass
+# An uploaded file's extension is taken from its browser-supplied original
+# filename (never trusted for anything else -- the filename itself is
+# discarded, only this suffix survives) both so the stored file keeps a
+# recognizable type for the forced-download prompt, and so routes_docs.py can
+# tell an image upload (served inline) from any other upload (forced
+# download) at serve time via IMAGE_EXTENSIONS above. Anything that doesn't
+# look like a plain ".ext" suffix is dropped rather than risk smuggling a
+# path separator or an oversized/garbage suffix into the stored filename.
+_SAFE_EXTENSION_RE = re.compile(r"^\.[A-Za-z0-9]{1,10}$")
 
 
 class AttachmentTooLarge(ValueError):
@@ -52,23 +65,25 @@ def doc_exists(slug: str) -> bool:
     return storage._doc_dir(slug).is_dir()
 
 
-def _attachments_dir(slug: str) -> Path:
-    return storage._doc_dir(slug) / "attachments"
+def _uploads_dir(slug: str) -> Path:
+    return storage._doc_dir(slug) / "uploads"
 
 
-def save_attachment(slug: str, content_type: str, data: bytes) -> str:
-    # Returns the relative path "<slug>/attachments/<uuid4>.<ext>" --
+def _safe_extension(original_filename: str) -> str:
+    suffix = Path(original_filename or "").suffix
+    return suffix if _SAFE_EXTENSION_RE.match(suffix) else ""
+
+
+def save_attachment(slug: str, original_filename: str, data: bytes) -> str:
+    # Returns the relative path "<slug>/uploads/<uuid4>[.ext]" --
     # routes_docs.py's existing catch-all GET /{full_path:path} already
     # serves any file under DATA_DIR, so this is also the URL the browser
     # splices into the markdown text it's composing, with no new route.
-    ext = ALLOWED_CONTENT_TYPES.get(content_type)
-    if ext is None:
-        raise UnsupportedContentType(content_type)
     if len(data) > MAX_ATTACHMENT_BYTES:
         raise AttachmentTooLarge(len(data))
-    filename = f"{uuid.uuid4().hex}{ext}"
+    filename = f"{uuid.uuid4().hex}{_safe_extension(original_filename)}"
     with storage._write_lock:
-        attachments_dir = _attachments_dir(slug)
-        attachments_dir.mkdir(parents=True, exist_ok=True)
-        (attachments_dir / filename).write_bytes(data)
-    return f"{slug}/attachments/{filename}"
+        uploads_dir = _uploads_dir(slug)
+        uploads_dir.mkdir(parents=True, exist_ok=True)
+        (uploads_dir / filename).write_bytes(data)
+    return f"{slug}/uploads/{filename}"
