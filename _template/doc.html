@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- interactive-doc template version: 42 (2026-11-28). Bump this whenever this file's
+<!-- interactive-doc template version: 43 (2026-11-28). Bump this whenever this file's
      behavior changes (new render function, new state.json field it understands, a fix
      like runScripts). A doc's own copy keeps whatever number it was copied at -- if a
      doc's copy reports a lower number than this file's current one, its copy is behind
@@ -467,7 +467,11 @@
      later proposal (a different proposed_ts) still auto-opens as usual.
      datumKey() folds the proposal and view-mode state in for the
      SHARED_NOTE_SECTION_ID branch so these transitions actually trigger a
-     DOM rebuild. -->
+     DOM rebuild.
+     v43 fixes sharedNoteDiffHtml() reporting a spurious removed+added pair
+     when oldText/newText differ only in a trailing newline (all real line
+     content identical) by stripping a single trailing \n from both sides
+     before calling Diff.diffLines(). -->
 
 <meta charset="UTF-8">
 <title>{{DOC_TITLE}}</title>
@@ -1475,7 +1479,12 @@ function activeSharedNoteProposal() {
 // plain for unchanged -- deliberately reusing the bg-green-100/bg-red-100
 // Tailwind utility pattern rather than inventing a new color scheme.
 function sharedNoteDiffHtml(oldText, newText) {
-  const parts = Diff.diffLines(oldText || "", newText || "");
+  // v43: strip a lone trailing newline from each side before diffing -- otherwise
+  // Diff.diffLines() treats "last line + \n" and "last line" (no \n) as two
+  // different lines and reports a spurious removed+added pair for a line whose
+  // actual content never changed.
+  const normalize = t => (t || "").replace(/\n$/, "");
+  const parts = Diff.diffLines(normalize(oldText), normalize(newText));
   return parts.map(part => {
     const cls = part.added ? "bg-green-100 text-green-900"
       : part.removed ? "bg-red-100 text-red-900"
