@@ -123,6 +123,13 @@ def get_state(doc: str = ""):
         # doc card -- reused as-is so doc.html can show who is currently
         # listening on this specific document (read-only, no new endpoint).
         payload["listeners"] = storage._read_listeners(doc)
+        # ADR 0041: a derived, transient field, never part of DocState/
+        # state.json -- read fresh from the shared_note_proposal.json
+        # sidecar on every request, null/omitted when no proposal is
+        # pending for this doc.
+        proposal = storage._load_shared_note_proposal(doc)
+        if proposal is not None:
+            payload["pending_shared_note_proposal"] = proposal.model_dump()
         return payload
     return JSONResponse(status_code=404, content={"error": "unknown doc", "version": 0, "sections": []})
 

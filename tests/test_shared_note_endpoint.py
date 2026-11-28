@@ -3,6 +3,8 @@ the structural inverse of notes.json (ADR 0034): the agent must always read
 it, but is never notified of an edit (no comments.jsonl line is written).
 """
 
+import json
+
 from interactive_docs.storage import _load_doc_state, _write_doc_state
 
 
@@ -134,3 +136,100 @@ def test_new_doc_gets_shared_note_section_by_default(client, data_dir):
     assert section is not None
     assert section.title == "Notatka wspólna"
     assert section.html == ""
+
+
+# ADR 0041: POST /api/shared-note/propose writes a sidecar file (never
+# state.json) that GET /api/state surfaces as `pending_shared_note_proposal`;
+# PUT /api/shared-note deletes that sidecar on every successful save.
+
+
+def test_propose_shared_note_creates_sidecar_file(client, doc, data_dir):
+    response = client.post("/api/shared-note/propose", json={"doc": doc, "text": "proposed text"})
+    assert response.status_code == 200
+    assert response.json() == {"ok": True}
+
+    sidecar = data_dir / doc / "shared_note_proposal.json"
+    assert sidecar.exists()
+    saved = json.loads(sidecar.read_text(encoding="utf-8"))
+    assert saved["text"] == "proposed text"
+    assert saved["proposed_ts"]
+
+
+def test_propose_shared_note_does_not_touch_state_json(client, doc, data_dir):
+    before = _load_doc_state(doc)
+
+    client.post("/api/shared-note/propose", json={"doc": doc, "text": "proposed text"})
+
+    after = _load_doc_state(doc)
+    assert after.version == before.version
+    assert after.shared_note is None
+
+
+def test_propose_shared_note_never_writes_comments_jsonl(client, doc, data_dir):
+    comments_file = data_dir / doc / "comments.jsonl"
+    before = comments_file.read_bytes() if comments_file.exists() else b""
+
+    client.post("/api/shared-note/propose", json={"doc": doc, "text": "proposed text"})
+
+    after = comments_file.read_bytes() if comments_file.exists() else b""
+    assert after == before
+
+
+def test_second_propose_overwrites_the_first(client, doc, data_dir):
+    client.post("/api/shared-note/propose", json={"doc": doc, "text": "first proposal"})
+    client.post("/api/shared-note/propose", json={"doc": doc, "text": "second proposal"})
+
+    sidecar = data_dir / doc / "shared_note_proposal.json"
+    saved = json.loads(sidecar.read_text(encoding="utf-8"))
+    assert saved["text"] == "second proposal"
+
+
+def test_propose_shared_note_missing_doc_400s(client):
+    response = client.post("/api/shared-note/propose", json={"text": "x"})
+    assert response.status_code == 400
+    assert response.json() == {"error": "shared-note/propose needs doc"}
+
+
+def test_propose_shared_note_unknown_doc_404s(client):
+    response = client.post("/api/shared-note/propose", json={"doc": "does-not-exist", "text": "x"})
+    assert response.status_code == 404
+    assert response.json() == {"error": "unknown doc"}
+
+
+def test_get_api_state_surfaces_pending_proposal_when_sidecar_exists(client, doc):
+    client.post("/api/shared-note/propose", json={"doc": doc, "text": "proposed text"})
+
+    response = client.get("/api/state", params={"doc": doc})
+    assert response.status_code == 200
+    proposal = response.json()["pending_shared_note_proposal"]
+    assert proposal["text"] == "proposed text"
+    assert proposal["proposed_ts"]
+
+
+def test_get_api_state_omits_pending_proposal_when_no_sidecar(client, doc):
+    response = client.get("/api/state", params={"doc": doc})
+    assert response.status_code == 200
+    assert "pending_shared_note_proposal" not in response.json()
+
+
+def test_put_shared_note_deletes_pending_proposal_sidecar(client, doc, data_dir):
+    client.post("/api/shared-note/propose", json={"doc": doc, "text": "proposed text"})
+    sidecar = data_dir / doc / "shared_note_proposal.json"
+    assert sidecar.exists()
+
+    response = client.put("/api/shared-note", json={"doc": doc, "text": "final text"})
+    assert response.status_code == 200
+
+    assert not sidecar.exists()
+    response = client.get("/api/state", params={"doc": doc})
+    assert "pending_shared_note_proposal" not in response.json()
+
+
+def test_put_shared_note_works_fine_with_no_pending_proposal(client, doc, data_dir):
+    sidecar = data_dir / doc / "shared_note_proposal.json"
+    assert not sidecar.exists()
+
+    response = client.put("/api/shared-note", json={"doc": doc, "text": "final text"})
+    assert response.status_code == 200
+    assert response.json() == {"ok": True}
+    assert not sidecar.exists()

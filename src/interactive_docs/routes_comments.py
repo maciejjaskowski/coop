@@ -1,6 +1,6 @@
 """/api/comment, /api/comment/land, /api/reply, /api/listen, /api/tags,
-/api/section, /api/item, /api/shared-note, /api/shared-note/section, and
-/api/awaiting/clear routes (ADR 0025).
+/api/section, /api/item, /api/shared-note, /api/shared-note/propose,
+/api/shared-note/section, and /api/awaiting/clear routes (ADR 0025).
 
 /api/comment/land (ADR 0035) is write 1 of ADR 0004's two-write protocol,
 moved off a direct state.json edit the same way /api/reply (ADR 0028) moved
@@ -17,6 +17,16 @@ extension) is a separate, idempotent, browser-initiated endpoint that
 creates the reserved "notatka-wspolna" section the shared-note UI anchors
 to -- not built on /api/section, since that endpoint's title-slugify path
 can't reliably reproduce this exact reserved id.
+
+/api/shared-note/propose (ADR 0041, extends ADR 0036) is a separate,
+agent-initiated sibling of /api/shared-note: instead of overwriting
+state.json directly, it writes a per-doc sidecar file
+(shared_note_proposal.json, last-proposal-wins, no queueing) that GET
+/api/state (routes_docs.py) surfaces as a derived `pending_shared_note_proposal`
+field for the browser to diff against the current text. It never bumps
+`version` and never writes comments.jsonl, same silent spirit as ADR 0036.
+A successful PUT /api/shared-note always deletes this sidecar afterward
+(every Save resolves any pending proposal, saved text or not).
 
 /api/tags queues a `tag_request` control line the same way a comment queues
 one, per ADR 0017 -- closer to the comment flow than to doc listing.
@@ -58,6 +68,7 @@ from interactive_docs.models import (
     PostItemRequest,
     PostReplyRequest,
     PostSectionRequest,
+    ProposeSharedNoteRequest,
     PutSharedNoteRequest,
     ReplyEntry,
     SetTagsRequest,
@@ -219,6 +230,34 @@ def put_shared_note(body: PutSharedNoteRequest):
         )
         state.version = (state.version or 0) + 1
         storage._write_doc_state(doc, state)
+        # ADR 0041: every Save resolves whatever propose/* sidecar was
+        # pending, whether or not the saved text matches it verbatim -- the
+        # user may have edited the proposed text before saving. Deleting a
+        # nonexistent sidecar is a silent no-op (Path.unlink(missing_ok=True)).
+        storage._delete_shared_note_proposal(doc)
+    return {"ok": True}
+
+
+@router.post("/api/shared-note/propose")
+def propose_shared_note(body: ProposeSharedNoteRequest):
+    # ADR 0041: the agent's proposed replacement text for shared_note,
+    # reviewed by the user as a diff before it takes effect -- unlike PUT
+    # /api/shared-note above, this never touches state.json (no version
+    # bump, no comments.jsonl line, ADR 0036's "silent" spirit preserved).
+    # Instead it writes a sidecar file the browser discovers visually via its
+    # own GET /api/state poll. Last-proposal-wins: a second propose call
+    # simply overwrites the sidecar, no queueing/locking.
+    doc = body.doc
+    text = body.text
+    if not bool(doc):
+        return JSONResponse(status_code=400, content={"error": "shared-note/propose needs doc"})
+    with storage._write_lock:
+        state = storage._load_doc_state(doc)
+        if state is None:
+            return JSONResponse(status_code=404, content={"error": "unknown doc"})
+        storage._write_shared_note_proposal(
+            doc, text or "", datetime.now(timezone.utc).isoformat(timespec="seconds")
+        )
     return {"ok": True}
 
 
