@@ -158,6 +158,18 @@ class SharedNote(BaseModel):
     updated_ts: str | None = None
 
 
+class SharedNoteProposal(BaseModel):
+    """Shape of a doc's `shared_note_proposal.json` sidecar (ADR 0041) --
+    the agent's proposed replacement text for `shared_note`, pending the
+    user's review. Deliberately not a field on `DocState`: this never
+    round-trips through `state.json`, only through its own sidecar file.
+    """
+
+    model_config = ConfigDict(extra="allow")
+    text: str = ""
+    proposed_ts: str | None = None
+
+
 class DocState(BaseModel):
     """The full shape of a doc's state.json. A malformed section is dropped
     (see _drop_invalid above), not a reason to fail the whole doc.
@@ -469,6 +481,18 @@ class PutSharedNoteRequest(BaseModel):
     """Body for PUT /api/shared-note (ADR 0036) -- the browser-edited,
     agent-must-read, never-notified doc-wide note. `text` may be an empty
     string (clearing the note), but the key must be present.
+    """
+
+    doc: str | None = None
+    text: str | None = None
+
+
+class ProposeSharedNoteRequest(BaseModel):
+    """Body for POST /api/shared-note/propose (ADR 0041) -- the agent's own
+    proposed replacement text for `shared_note`, reviewed by the user as a
+    diff before it takes effect. Never writes `state.json`; instead a sidecar
+    file (`shared_note_proposal.json`) is created/overwritten, last-proposal-
+    wins, no queueing.
     """
 
     doc: str | None = None

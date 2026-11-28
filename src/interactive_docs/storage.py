@@ -30,6 +30,7 @@ from interactive_docs.models import (
     MetricsSummary,
     ReadState,
     ReplyEntry,
+    SharedNoteProposal,
 )
 from interactive_docs.token_usage import OTelTokenUsageSource, TokenUsageSource
 
@@ -157,6 +158,36 @@ def _archived_marker(slug: str) -> Path:
 
 def _read_state_marker(slug: str) -> Path:
     return _doc_dir(slug) / "read_state.json"
+
+
+def _shared_note_proposal_file(slug: str) -> Path:
+    return _doc_dir(slug) / "shared_note_proposal.json"
+
+
+def _load_shared_note_proposal(slug: str) -> SharedNoteProposal | None:
+    # ADR 0041: a sidecar file, never round-tripped through DocState/
+    # state.json -- GET /api/state reads this separately and attaches it to
+    # the response as a derived field. A missing/corrupt file is treated the
+    # same as "no pending proposal", same tolerant shape as _load_doc_state.
+    try:
+        raw = json.loads(_shared_note_proposal_file(slug).read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return None
+    try:
+        return SharedNoteProposal.model_validate(raw)
+    except ValidationError:
+        return None
+
+
+def _write_shared_note_proposal(slug: str, text: str, proposed_ts: str) -> None:
+    _shared_note_proposal_file(slug).write_text(
+        SharedNoteProposal(text=text, proposed_ts=proposed_ts).model_dump_json(indent=2),
+        encoding="utf-8",
+    )
+
+
+def _delete_shared_note_proposal(slug: str) -> None:
+    _shared_note_proposal_file(slug).unlink(missing_ok=True)
 
 
 def _load_doc_state(slug: str) -> DocState | None:
