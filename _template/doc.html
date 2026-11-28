@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- interactive-doc template version: 41 (2026-11-28). Bump this whenever this file's
+<!-- interactive-doc template version: 42 (2026-11-28). Bump this whenever this file's
      behavior changes (new render function, new state.json field it understands, a fix
      like runScripts). A doc's own copy keeps whatever number it was copied at -- if a
      doc's copy reports a lower number than this file's current one, its copy is behind
@@ -438,7 +438,36 @@
      doc -- a path-only POST 400s); a failed POST self-corrects on the next
      pollTasks() cycle instead of needing its own rollback path. No
      server.py change in this file -- /api/tasks and /api/tasks/<id>/complete
-     are the backend teammate's. -->
+     are the backend teammate's.
+     v42 lets Claude *propose* a shared-note rewrite instead of only reading
+     the note: GET /api/state now carries an optional
+     state.pending_shared_note_proposal = {text, proposed_ts} whenever the
+     backend teammate's sidecar file exists for this doc (null/absent
+     otherwise). poll() notices a proposal whose proposed_ts it hasn't
+     already auto-opened (sharedNoteAutoOpenedProposalTs) and that the user
+     hasn't just dismissed (sharedNoteDismissedProposalTs) and flips
+     sharedNoteEditMode on for it, same edit form as a manual "Edit" click.
+     activeSharedNoteProposal() gates on sharedNoteDismissedProposalTs so
+     sharedNoteEditSectionHtml() can tell a genuinely-pending proposal apart
+     from one the user just cancelled. While a proposal is active, the edit
+     box prefills the textarea with the PROPOSAL's text (not the current
+     shared_note.text) and shows a small panel above it: a line-level diff
+     (Diff.diffLines() from the newly vendored jsdiff CDN script, added lines
+     bg-green-100, removed bg-red-100, unchanged plain -- sharedNoteDiffHtml())
+     between the current note and the proposal, with a toggle
+     (toggleSharedNoteProposalView(), sharedNoteProposalViewMode) that swaps
+     the diff for a renderMarkdown() preview of the proposal text instead.
+     Clicking the EXISTING Save button needs no new logic -- submitSharedNote()
+     already PUTs whatever is in the textarea (proposal verbatim or the
+     user's edits to it) to /api/shared-note, and the backend teammate's own
+     change makes that endpoint delete the sidecar on success, which is this
+     feature's entire "resolve" step (no separate approve/reject endpoint).
+     Clicking Cancel just records the dismissed proposed_ts so the *same*
+     proposal doesn't immediately reopen on the next 2.5s poll tick -- a
+     later proposal (a different proposed_ts) still auto-opens as usual.
+     datumKey() folds the proposal and view-mode state in for the
+     SHARED_NOTE_SECTION_ID branch so these transitions actually trigger a
+     DOM rebuild. -->
 
 <meta charset="UTF-8">
 <title>{{DOC_TITLE}}</title>
@@ -446,6 +475,7 @@
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/diff@5/dist/diff.min.js"></script>
 <style>
   summary { list-style: none; }
   summary::-webkit-details-marker { display: none; }
@@ -1420,6 +1450,50 @@ const SHARED_NOTE_SECTION_ID = "notatka-wspolna";
 // wrapper to rebuild.
 let sharedNoteEditMode = false;
 
+// v42: Claude-proposed shared-note rewrites. lastState.pending_shared_note_proposal
+// (set by the backend whenever its sidecar file exists for this doc) is
+// {text, proposed_ts} or null/absent. sharedNoteAutoOpenedProposalTs remembers
+// the proposed_ts we last auto-opened the edit form for, so a poll() tick that
+// still sees the *same* proposal doesn't keep stomping sharedNoteProposalViewMode
+// (the diff/preview toggle) back to "diff" every 2.5s. sharedNoteDismissedProposalTs
+// remembers the proposed_ts the user clicked Cancel on, so that exact proposal
+// doesn't immediately reopen on the next poll -- a later, different proposed_ts
+// still auto-opens as usual. Neither variable is per-note like openNoteEditId
+// since, like sharedNoteEditMode itself, there's only ever one shared note/
+// proposal per doc.
+let sharedNoteAutoOpenedProposalTs = null;
+let sharedNoteDismissedProposalTs = null;
+let sharedNoteProposalViewMode = "diff"; // "diff" | "preview"
+
+function activeSharedNoteProposal() {
+  const p = lastState && lastState.pending_shared_note_proposal;
+  return (p && p.proposed_ts !== sharedNoteDismissedProposalTs) ? p : null;
+}
+
+// Renders Diff.diffLines(oldText, newText) (jsdiff, vendored via CDN above)
+// as one <div> per source line, colored green/red for added/removed and left
+// plain for unchanged -- deliberately reusing the bg-green-100/bg-red-100
+// Tailwind utility pattern rather than inventing a new color scheme.
+function sharedNoteDiffHtml(oldText, newText) {
+  const parts = Diff.diffLines(oldText || "", newText || "");
+  return parts.map(part => {
+    const cls = part.added ? "bg-green-100 text-green-900"
+      : part.removed ? "bg-red-100 text-red-900"
+      : "text-slate-600";
+    const marker = part.added ? "+ " : part.removed ? "- " : "  ";
+    const lines = part.value.split("\n");
+    if (lines.length && lines[lines.length - 1] === "") lines.pop();
+    return lines.map(line =>
+      `<div class="${cls} px-1 font-mono text-xs whitespace-pre-wrap">${escapeHtml(marker + line)}</div>`
+    ).join("");
+  }).join("") || `<div class="px-1 text-xs text-slate-400">(no changes)</div>`;
+}
+
+function toggleSharedNoteProposalView() {
+  sharedNoteProposalViewMode = sharedNoteProposalViewMode === "diff" ? "preview" : "diff";
+  if (lastState) render(lastState);
+}
+
 function sharedNoteSectionHtml(s) {
   if (sharedNoteEditMode) return sharedNoteEditSectionHtml(s);
   const note = lastState && lastState.shared_note;
@@ -1441,8 +1515,21 @@ function sharedNoteSectionHtml(s) {
 
 function sharedNoteEditSectionHtml(s) {
   const note = lastState && lastState.shared_note;
-  const text = note ? note.text : "";
+  const proposal = activeSharedNoteProposal();
+  const text = proposal ? proposal.text : (note ? note.text : "");
   const savedLabel = note && note.updated_ts ? `Last saved ${relativeTimeLabel(note.updated_ts)}` : "Never saved";
+  const proposalHtml = !proposal ? "" : `
+      <div class="mb-3 border border-amber-300 bg-amber-50 rounded p-2">
+        <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
+          <span class="text-xs font-semibold text-amber-800">Claude proposed an update to this note ${relativeTimeLabel(proposal.proposed_ts)} -- edit below, then Save to accept it (optionally changed)</span>
+          <button type="button" class="text-xs text-amber-700 hover:text-amber-900 underline whitespace-nowrap" onclick="toggleSharedNoteProposalView()">${sharedNoteProposalViewMode === "diff" ? "Show preview" : "Show diff"}</button>
+        </div>
+        <div class="max-h-64 overflow-y-auto bg-white border border-amber-200 rounded p-2">
+          ${sharedNoteProposalViewMode === "diff"
+            ? sharedNoteDiffHtml(note ? note.text : "", proposal.text)
+            : `<div class="prose prose-sm max-w-none">${renderMarkdown(proposal.text)}</div>`}
+        </div>
+      </div>`;
   return `
     <article class="bg-indigo-50 rounded-lg border-2 border-indigo-300 p-5 mb-6" data-section-id="${s.id}">
       <div class="flex items-center gap-2 mb-1 flex-wrap">
@@ -1451,6 +1538,7 @@ function sharedNoteEditSectionHtml(s) {
         <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-indigo-200 text-indigo-800">Seen by Claude</span>
       </div>
       <p class="text-xs text-indigo-500 mb-2">Pinned note the agent always reads -- not private, not a comment thread.</p>
+      ${proposalHtml}
       <form onsubmit="return submitSharedNote(event)">
         <textarea name="text" data-live-bound="true" class="w-full border border-indigo-300 rounded px-3 py-2 text-sm bg-white min-h-[6rem]" placeholder="Pinned note for the agent…" oninput="autoGrowTextarea(this)">${escapeHtml(text)}</textarea>
         <div class="flex items-center gap-3 mt-2">
@@ -1469,7 +1557,14 @@ function editSharedNote() {
 }
 
 function cancelEditSharedNote() {
+  // Record this proposal's proposed_ts (if any) so poll()'s auto-open check
+  // doesn't immediately reopen the very same proposal on the next tick -- a
+  // later, different proposed_ts still auto-opens normally. The sidecar file
+  // itself is untouched; the proposal simply stays pending server-side.
+  const proposal = activeSharedNoteProposal();
+  if (proposal) sharedNoteDismissedProposalTs = proposal.proposed_ts;
   sharedNoteEditMode = false;
+  sharedNoteAutoOpenedProposalTs = null;
   if (lastState) render(lastState);
 }
 
@@ -1491,8 +1586,16 @@ async function submitSharedNote(event) {
   // "Last saved" label updates immediately instead of waiting out a full
   // poll cycle; the next poll's real state.shared_note.updated_ts replaces it.
   sharedNoteEditMode = false;
+  // Saving (with the proposal's text, or the user's edits to it) is this
+  // feature's entire "resolve" step -- the backend deletes its sidecar file
+  // on a successful PUT, so there is nothing left to dismiss here. Reset
+  // both proposal trackers so a *future* proposal (a fresh proposed_ts)
+  // auto-opens normally instead of being treated as already-seen/dismissed.
+  sharedNoteAutoOpenedProposalTs = null;
+  sharedNoteDismissedProposalTs = null;
   if (lastState) {
     lastState.shared_note = { text, updated_ts: new Date().toISOString() };
+    delete lastState.pending_shared_note_proposal;
     render(lastState);
   }
   return false;
@@ -1644,7 +1747,7 @@ function datumKey(d) {
   // therefore the DOM the form lives in -- stays stable while the user types,
   // the same way an ordinary poll() tick wouldn't otherwise wipe out
   // in-progress input.
-  return JSON.stringify(d) + "|" + Array.from(unreadReplyIds).sort().join(",") + "|" + JSON.stringify(pendingComments) + "|" + JSON.stringify(pendingTags[d.id] || null) + "|" + JSON.stringify(lastActions) + "|" + (openActionForm && openActionForm.targetId === d.id ? (openActionForm.action ? openActionForm.action.id : "__new__") : "") + "|" + (d.__note && d.__note.id === openNoteEditId ? "__note_edit__" : "") + "|" + (d.id === SHARED_NOTE_SECTION_ID ? JSON.stringify(lastState && lastState.shared_note) + "|" + (sharedNoteEditMode ? "__edit__" : "") : "");
+  return JSON.stringify(d) + "|" + Array.from(unreadReplyIds).sort().join(",") + "|" + JSON.stringify(pendingComments) + "|" + JSON.stringify(pendingTags[d.id] || null) + "|" + JSON.stringify(lastActions) + "|" + (openActionForm && openActionForm.targetId === d.id ? (openActionForm.action ? openActionForm.action.id : "__new__") : "") + "|" + (d.__note && d.__note.id === openNoteEditId ? "__note_edit__" : "") + "|" + (d.id === SHARED_NOTE_SECTION_ID ? JSON.stringify(lastState && lastState.shared_note) + "|" + (sharedNoteEditMode ? "__edit__" : "") + "|" + JSON.stringify(lastState && lastState.pending_shared_note_proposal) + "|" + sharedNoteProposalViewMode + "|" + sharedNoteDismissedProposalTs : "");
 }
 
 // Visits every commentable target in the doc -- a plain section, each pane of
@@ -2580,6 +2683,20 @@ async function poll() {
     unreadReplyIds = new Set(state._unread_reply_ids || []);
     lastState = state;
     lastVersion = state.version;
+    // v42: a fresh (not-already-auto-opened, not-just-dismissed) shared-note
+    // proposal auto-enters the edit form, same as clicking "Edit" by hand.
+    // Gating on sharedNoteAutoOpenedProposalTs (rather than just "is a
+    // proposal present") means a poll tick that still sees the *same*
+    // proposal doesn't keep forcing sharedNoteProposalViewMode back to
+    // "diff" -- so toggling to the markdown preview sticks across polls.
+    const pendingProposal = state.pending_shared_note_proposal || null;
+    if (pendingProposal
+        && pendingProposal.proposed_ts !== sharedNoteDismissedProposalTs
+        && pendingProposal.proposed_ts !== sharedNoteAutoOpenedProposalTs) {
+      sharedNoteEditMode = true;
+      sharedNoteProposalViewMode = "diff";
+      sharedNoteAutoOpenedProposalTs = pendingProposal.proposed_ts;
+    }
     try {
       lastActions = await actionsRes.json();
     } catch (e) {
