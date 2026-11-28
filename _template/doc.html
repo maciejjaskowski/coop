@@ -433,10 +433,12 @@
      convention as tocEntryMetaHtml()'s tag/status chips) plus a "✓ done"
      button on anything not already "done". completeTask(id) removes the row
      optimistically (ADR 0017's optimistic-echo convention, same as
-     clearAwaitingUserInput()) before POSTing /api/tasks/<id>/complete; a
-     failed POST self-corrects on the next pollTasks() cycle instead of
-     needing its own rollback path. No server.py change in this file --
-     /api/tasks and /api/tasks/<id>/complete are the backend teammate's. -->
+     clearAwaitingUserInput()) before POSTing /api/tasks/<id>/complete with a
+     JSON {doc: DOC_SLUG} body (the backend's CompleteTaskRequest requires
+     doc -- a path-only POST 400s); a failed POST self-corrects on the next
+     pollTasks() cycle instead of needing its own rollback path. No
+     server.py change in this file -- /api/tasks and /api/tasks/<id>/complete
+     are the backend teammate's. -->
 
 <meta charset="UTF-8">
 <title>{{DOC_TITLE}}</title>
@@ -2348,7 +2350,11 @@ async function pollTasks() {
 async function completeTask(id) {
   lastTasks = lastTasks.filter(t => t.id !== id);
   renderTasksWidget(lastTasks);
-  await fetch(`/api/tasks/${encodeURIComponent(id)}/complete`, { method: "POST" });
+  await fetch(`/api/tasks/${encodeURIComponent(id)}/complete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ doc: DOC_SLUG }),
+  });
 }
 
 // Picks which implementation_status to show as a ToC entry's one status
