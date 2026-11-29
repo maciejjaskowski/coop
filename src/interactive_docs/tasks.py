@@ -123,6 +123,7 @@ def complete_task(slug: str, task_id: str) -> TaskEntry | None:
             id=uuid.uuid4().hex,
             ts=datetime.now(timezone.utc).isoformat(timespec="seconds"),
             template_version=storage._template_version(),
+            shared_note=storage._shared_note_snapshot(slug),
         )
         f.write(control_line.model_dump_json(exclude_none=True) + "\n")
     return updated

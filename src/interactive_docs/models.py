@@ -269,6 +269,7 @@ class TaskDoneLine(BaseModel):
     id: str
     ts: str
     template_version: int | None = None
+    shared_note: str | None = None
 
 
 class CreateTaskRequest(BaseModel):
@@ -329,6 +330,11 @@ class TagRequestLine(BaseModel):
     know its view of the protocol may be stale. Optional: a line appended
     before this field existed, or when the template's version marker
     couldn't be found, simply omits it.
+
+    `shared_note` (ADR 0043) is a snapshot of the doc's current
+    `shared_note.text`, same optional/omit-when-absent convention as
+    `template_version`. See CommentLine's docstring for why every
+    comments.jsonl line carries this now.
     """
 
     model_config = ConfigDict(extra="allow")
@@ -339,11 +345,12 @@ class TagRequestLine(BaseModel):
     id: str
     ts: str
     template_version: int | None = None
+    shared_note: str | None = None
 
 
 class StopListeningLine(BaseModel):
     """The "stop_listening" control line appended to comments.jsonl. See
-    TagRequestLine's docstring for `template_version`.
+    TagRequestLine's docstring for `template_version` and `shared_note`.
     """
 
     model_config = ConfigDict(extra="allow")
@@ -353,6 +360,7 @@ class StopListeningLine(BaseModel):
     id: str
     ts: str
     template_version: int | None = None
+    shared_note: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -552,15 +560,28 @@ class PromoteActionRequest(BaseModel):
 
 class CommentLine(BaseModel):
     """One line of a doc's comments.jsonl (ADR 0006/0029): a comment, or a
-    control-line variant (`tag_request`, `stop_listening`) that flows through
-    the same append-only file. `extra="allow"` -- `id` is the only field
-    every variant shares; everything else (`doc`, `section_id`, `text`,
-    `type`, `ts`, and comment-only extras like `new_item_title`) is
+    control-line variant (`tag_request`, `stop_listening`, `task_done`) that
+    flows through the same append-only file. `extra="allow"` -- `id` is the
+    only field every variant shares; everything else (`doc`, `section_id`,
+    `text`, `type`, `ts`, and comment-only extras like `new_item_title`) is
     pass-through, same loose-validation discipline as `PostCommentRequest`.
+
+    `shared_note` (ADR 0043) is a snapshot of the doc's `shared_note.text` at
+    the moment this line was written, tagged onto every variant the same way
+    `template_version` already is -- so an agent reacting to any notification
+    (a `tail -F` line or a `GET /api/comments` catch-up entry) already has the
+    doc's current standing note inline, without a separate `GET /api/state`
+    call. Omitted when the doc has no `shared_note` set, same
+    optional/omit-when-absent convention as `template_version`. Writing
+    `shared_note` itself (`PUT /api/shared-note`) still never produces a line
+    here (ADR 0036's invariant is unchanged) -- this field only ever rides
+    along on a line that was going to be written anyway for some other
+    reason.
     """
 
     model_config = ConfigDict(extra="allow")
     id: str
+    shared_note: str | None = None
 
 
 class PostSectionRequest(BaseModel):

@@ -211,6 +211,20 @@ def _write_doc_state(slug: str, state: DocState) -> None:
     )
 
 
+def _shared_note_snapshot(slug: str) -> str | None:
+    # ADR 0043: read fresh (not cached) at the moment a comments.jsonl line is
+    # about to be written, same "read live, don't copy at import time" shape
+    # _template_version already has. None (the field is then omitted, same
+    # `exclude_none`-style convention as template_version) when the doc
+    # doesn't load at all or has never had a shared_note set -- never an
+    # exception, since every call site here is best-effort tagging of a write
+    # that is going to happen regardless.
+    state = _load_doc_state(slug)
+    if state is None or state.shared_note is None:
+        return None
+    return state.shared_note.text
+
+
 def _load_read_ids(slug: str) -> set[str]:
     f = _read_state_marker(slug)
     if not f.exists():

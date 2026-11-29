@@ -28,6 +28,14 @@ field for the browser to diff against the current text. It never bumps
 A successful PUT /api/shared-note always deletes this sidecar afterward
 (every Save resolves any pending proposal, saved text or not).
 
+/api/comment and /api/tags (ADR 0043) both tag the line they write with a
+`shared_note` snapshot -- the doc's current `shared_note.text`, read fresh via
+storage._shared_note_snapshot at write time, same "read live, don't cache"
+shape as `template_version`. This lets an agent reacting to a notification
+skip a separate GET /api/state call just to see the note. PUT /api/shared-note
+itself still never writes a comments.jsonl line (ADR 0036 unchanged) -- the
+snapshot only ever rides along on a line some other write already produces.
+
 /api/tags queues a `tag_request` control line the same way a comment queues
 one, per ADR 0017 -- closer to the comment flow than to doc listing.
 /api/section and /api/item (ADR 0030) are agent-initiated state.json writes,
@@ -117,6 +125,9 @@ def post_comment(body: PostCommentRequest):
     template_version = storage._template_version()
     if template_version is not None:
         comment.setdefault("template_version", template_version)
+    shared_note = storage._shared_note_snapshot(comment["doc"])
+    if shared_note is not None:
+        comment.setdefault("shared_note", shared_note)
     with storage._write_lock, comments_file.open("a", encoding="utf-8") as f:
         f.write(json.dumps(comment) + "\n")
     return {"ok": True}
@@ -426,6 +437,7 @@ def set_tags(body: SetTagsRequest):
         id=body.id or uuid.uuid4().hex,
         ts=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         template_version=storage._template_version(),
+        shared_note=storage._shared_note_snapshot(doc),
     )
     with storage._write_lock, comments_file.open("a", encoding="utf-8") as f:
         f.write(control_line.model_dump_json(exclude_none=True) + "\n")
