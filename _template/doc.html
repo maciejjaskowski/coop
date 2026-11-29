@@ -2418,6 +2418,16 @@ function renderCacheCreationSparkline(agentId, points) {
   const width = 56, height = 14;
   const latest = points[points.length - 1].value;
   const latestLabel = `Cache creation, last hour — latest ${formatTokens(Math.round(latest))} tok/min`;
+  // No non-zero cache-creation activity in the window: drawing the line anyway
+  // would pin it to the very bottom pixel of the box (d3's y-domain floor is
+  // 0), which renders as a thin line indistinguishable from empty space or a
+  // stray border -- effectively invisible, not a "chart" a user can see.
+  // Show the same muted placeholder text used for the "no data at all" case
+  // instead, so "nothing happened" reads as a clear status, not a bug.
+  if (!points.some(p => p.value > 0)) {
+    el.innerHTML = `<span class="text-slate-300 text-[9px]" title="${escapeHtml(latestLabel)}">no cache writes</span>`;
+    return;
+  }
   if (points.length === 1) {
     el.innerHTML = `
       <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
