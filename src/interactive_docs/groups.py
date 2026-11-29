@@ -146,6 +146,7 @@ def clear_listener(body: ClearListenerRequest):
         ]
         listeners_file.write_text(json.dumps(listeners, indent=2), encoding="utf-8")
         if removed_ids:
+            shared_note = storage._shared_note_snapshot(doc)
             with comments_file.open("a", encoding="utf-8") as f:
                 for removed_id in removed_ids:
                     control_line = StopListeningLine(
@@ -154,6 +155,7 @@ def clear_listener(body: ClearListenerRequest):
                         id=uuid.uuid4().hex,
                         ts=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                         template_version=storage._template_version(),
+                        shared_note=shared_note,
                     )
                     f.write(control_line.model_dump_json(exclude_none=True) + "\n")
     return {"ok": True}
