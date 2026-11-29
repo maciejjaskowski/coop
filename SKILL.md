@@ -7,9 +7,9 @@ description: Build an HTML document (d3.js) where the user can leave a comment o
 
 A document where commenting on a section is itself the way the user drives Claude Code's next edit. The comment reaches Claude Code through a file Claude is watching; everything else — posting replies, landing comments, creating sections/items, setting tags, archiving, tasks, notes, attachments — goes through the hub's HTTP API, not direct file edits.
 
-Every doc this skill creates is a page in one shared, long-lived **hub**, not a one-off server. The hub lives at `~/interactive-docs/` and serves every doc on the same port, `localhost:7010`. Adding a new doc never means starting a new server or picking a new port.
+Every doc this skill creates is a page in one shared, long-lived **hub**. The hub serves every doc on the same port, `localhost:7010`. 
 
-Per-doc content lives under `$INTERACTIVE_DOCS_DATA/<slug>/` (defaults to `~/interactive-docs-data/<slug>/` if the env var is unset): `state.json` (content + comments/replies), `comments.jsonl` (append-only comment stream), `listeners.json`, `notes.json`, `tasks.json`, `attachments/`, `uploads/`. The mechanism — `server.py`, `start-hub.sh`, `index.html`, `_template/doc.html` — lives under `~/interactive-docs/` and is never edited per-doc.
+
 
 ## Source of truth: the code, not this file
 
@@ -119,21 +119,7 @@ Keep replies short — one or two sentences, or the edit itself speaking for it.
 
 ### Direct file fallback (only when no API covers it)
 
-- **Live notification of new comments:** no push/websocket API exists — `tail -n 0 -F $INTERACTIVE_DOCS_DATA/<slug>/comments.jsonl` via Monitor is the documented approach (step 5). Catching up on missed lines still goes through `GET /api/comments` first.
+- **Live notification of new comments:** no push/websocket API exists — `tail -n 0 -F $INTERACTIVE_DOCS_DATA/<slug>/comments.jsonl` via Monitor (!) is the documented approach (step 5). Catching up on missed lines still goes through `GET /api/comments` first.
 - **Applying a `tag_request` to a section:** `POST /api/tags` only queues the request; no endpoint applies it to `state.json`. Edit the section's `tags`/`tags_request_id` directly, bump `version`, write back.
 - **Editing an existing section's `html`:** no endpoint rewrites arbitrary section content. Edit `state.json` directly, bump `version`, write back; confirm via `POST /api/reply` separately.
 - **Setting `spawned_from_comment_id` on a freshly created item:** `/api/item` doesn't accept this field. Set it with a small direct edit right after creating the item via the API.
-
-### 7. Shut down
-
-Docs are just files — never "shut down" individually. Only stop the hub if the user is done with every doc:
-```bash
-kill "$(cat ~/interactive-docs/hub.pid)"
-```
-and stop your `tail -F`/Monitor processes. Restart later with `~/interactive-docs/start-hub.sh`.
-
-## Known limitations
-
-- Single user, localhost only, no auth — `server.py` binds to `127.0.0.1` on purpose.
-- No edit history/undo beyond `comments`/`replies` — a user who wants to revert says so in a comment.
-- `version` is per-doc, not per-section — fine at the scale of one doc a human is reading.
