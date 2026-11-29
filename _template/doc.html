@@ -471,12 +471,12 @@
      v43 fixes sharedNoteDiffHtml() reporting a spurious removed+added pair
      when oldText/newText differ only in a trailing newline (all real line
      content identical) by stripping a single trailing \n from both sides
-     before calling Diff.diffLines(). -->
+     before calling Diff.diffLines().
      v44 adds a per-agent cache-creation-tokens sparkline to each #toc-metrics
      row, sourced from the new GET /api/metrics/cache-creation-series?doc=
-     <slug>&agent_id=<id> endpoint (ADR 0042) -- a trailing 1-hour window of
+     SLUG&agent_id=ID endpoint (ADR 0042) -- a trailing 1-hour window of
      already-increase()'d per-minute values, one small inline SVG line per
-     agent via d3's own already-loaded <script> tag (no new dependency).
+     agent via d3's own already-loaded script tag (no new dependency).
      renderTocMetrics() now also emits an empty `.cache-spark` placeholder div
      per row (located by its `data-agent-id`, not a generated DOM id, since
      agent ids aren't guaranteed CSS-id-safe); pollMetrics() fires one
