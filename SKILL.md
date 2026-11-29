@@ -1,9 +1,9 @@
 ---
-name: interactive-doc
+name: coop
 description: Build an HTML document (d3.js) where the user can leave a comment on any section; comments persist via a small HTTP API, and Claude Code picks each one up automatically — mid-conversation, tagged with the exact section it belongs to — and either edits the document live or replies in a discussion thread under that section, through the same API. Use when the user wants an interactive/living document, a report they can annotate, or a design doc they can argue with section-by-section instead of over chat.
 ---
 
-# Interactive doc
+# Coop
 
 A document where commenting on a section is itself the way the user drives Claude Code's next edit. The comment reaches Claude Code through a file Claude is watching; everything else — posting replies, landing comments, creating sections/items, setting tags, archiving, tasks, notes, attachments — goes through the hub's HTTP API, not direct file edits.
 
