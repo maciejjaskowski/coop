@@ -137,16 +137,16 @@ def test_paused_doc_lands_but_does_not_feed_until_restart_comment(client, doc):
 
 
 def test_group_watch_picks_up_docs_added_after_watch_starts(client, data_dir):
-    client.post("/api/docs", json={"title": "Doc 1", "group": "pi-dev"})
+    client.post("/api/docs", json={"title": "Doc 1", "group": "team-docs"})
     bridge = FakeBridge()
     daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
-    daemon.watch_group("pi-dev")
+    daemon.watch_group("team-docs")
 
-    response = client.post("/api/docs", json={"title": "Doc 2", "group": "pi-dev"})
+    response = client.post("/api/docs", json={"title": "Doc 2", "group": "team-docs"})
     slug2 = response.json()["slug"]
     assert slug2 not in daemon._docs  # not watched until the next poll
 
-    # require_marker=False: "pi-dev" carries no "[PI]" marker, so under the
+    # require_marker=False: "team-docs" carries no "pi-" prefix, so under the
     # default filter the discovery layer would never re-touch this group's
     # docs on its own -- this test is about watch_group's own per-cycle doc
     # refresh (poll_once -> refresh_watched_groups -> watch_group, which
@@ -157,56 +157,75 @@ def test_group_watch_picks_up_docs_added_after_watch_starts(client, data_dir):
 
 
 def _seed_group(client, group):
-    # POST /api/docs and POST /api/groups both slugify their `group` field
-    # (storage._slugify lowercases and strips anything outside [a-z0-9-]),
-    # so neither can ever produce a group directory whose name literally
-    # contains "[PI]" -- only /api/listen-group preserves the raw name
-    # (groups.py's _group_dir uses storage._safe_name, not _slugify, for
-    # that one route). Seeding groups through it here is the only way to
-    # exercise a literal "[PI]"-bearing group against the real hub; see the
-    # impl report's "Doubts" section for why this makes the marker design
-    # unreachable through the hub's normal doc/group-creation UI today.
+    # /api/listen-group preserves the raw name as given (groups.py's
+    # _group_dir uses storage._safe_name, not storage._slugify, for that one
+    # route), unlike POST /api/docs and POST /api/groups which both slugify
+    # their `group` field first. Seeding through it here lets a test pass an
+    # already-slug-shaped name straight through, to exercise the marker
+    # filter in isolation from slugify's own lowercasing/character-stripping
+    # -- see test_marker_filtering_matches_a_group_created_through_the_normal_slugify_path
+    # below for the same filter exercised end-to-end through the hub's
+    # normal, slugifying doc/group-creation routes instead.
     resp = client.post("/api/listen-group", json={"group": group, "agent_id": "seed"})
     assert resp.status_code == 200
 
 
-def test_marker_filtering_on_only_watches_groups_containing_the_marker(client, data_dir):
-    _seed_group(client, "team-[PI]")
-    _seed_group(client, "pi-dev")
+def test_marker_filtering_on_only_watches_groups_with_the_pi_prefix(client, data_dir):
+    _seed_group(client, "pi-team")
+    _seed_group(client, "backend-stuff")
     bridge = FakeBridge()
     daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
 
     daemon.poll_once(require_marker=True)
 
-    assert daemon._watched_groups == {"team-[PI]"}
+    assert daemon._watched_groups == {"pi-team"}
 
 
 def test_marker_filtering_off_watches_every_group_including_unmarked_ones(client, data_dir):
-    _seed_group(client, "team-[PI]")
-    _seed_group(client, "pi-dev")
+    _seed_group(client, "pi-team")
+    _seed_group(client, "backend-stuff")
     bridge = FakeBridge()
     daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
 
     daemon.poll_once(require_marker=False)
 
-    assert daemon._watched_groups == {"team-[PI]", "pi-dev"}
+    assert daemon._watched_groups == {"pi-team", "backend-stuff"}
 
 
-def test_a_new_matching_group_created_mid_run_is_picked_up_on_a_later_poll(client, data_dir):
-    _seed_group(client, "team-[PI]")
+def test_marker_filtering_matches_a_group_created_through_the_normal_slugify_path(client, data_dir):
+    # Unlike the other marker-filtering tests (seeded raw, via
+    # /api/listen-group, to isolate the filter from slugify's own
+    # behavior), this one goes through the hub's normal doc-creation route,
+    # which slugifies the `group` field (lowercases, collapses anything
+    # outside letters/digits to a hyphen) before the group ever reaches
+    # storage. "PI Team" settles into "pi-team" and so still qualifies;
+    # "Backend Stuff" settles into "backend-stuff" and does not -- this is
+    # the reachable, intended path the marker rule is meant to serve.
+    client.post("/api/docs", json={"title": "Doc 1", "group": "PI Team"})
+    client.post("/api/docs", json={"title": "Doc 2", "group": "Backend Stuff"})
     bridge = FakeBridge()
     daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
 
     daemon.poll_once(require_marker=True)
-    assert daemon._watched_groups == {"team-[PI]"}
 
-    _seed_group(client, "other-[PI]")
+    assert daemon._watched_groups == {"pi-team"}
+
+
+def test_a_new_matching_group_created_mid_run_is_picked_up_on_a_later_poll(client, data_dir):
+    _seed_group(client, "pi-team")
+    bridge = FakeBridge()
+    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+
     daemon.poll_once(require_marker=True)
-    assert daemon._watched_groups == {"team-[PI]", "other-[PI]"}
+    assert daemon._watched_groups == {"pi-team"}
+
+    _seed_group(client, "pi-other")
+    daemon.poll_once(require_marker=True)
+    assert daemon._watched_groups == {"pi-team", "pi-other"}
 
 
 def test_repolling_an_already_watched_group_does_not_reissue_listen_group(client, data_dir):
-    _seed_group(client, "team-[PI]")
+    _seed_group(client, "pi-team")
     bridge = FakeBridge()
     daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
 
@@ -223,7 +242,7 @@ def test_repolling_an_already_watched_group_does_not_reissue_listen_group(client
     daemon.poll_once(require_marker=True)
     daemon.poll_once(require_marker=True)
 
-    assert listen_group_calls == ["team-[PI]"]  # only issued once, not once per poll cycle
+    assert listen_group_calls == ["pi-team"]  # only issued once, not once per poll cycle
 
 
 def test_stop_listening_for_our_agent_id_drops_the_watch(client, doc):

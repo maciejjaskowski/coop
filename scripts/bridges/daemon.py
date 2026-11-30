@@ -13,8 +13,8 @@ Accepted, documented gap, not a silent loss: it's always visible again via
 Which groups get watched is itself discovered, not configured: every
 `poll_once()` cycle re-polls `GET /api/groups` (`refresh_watched_groups`)
 and starts watching (`watch_group`) any group not already watched that
-currently matches the configured filter -- either "name contains the
-literal substring `[PI]`" or "every group, unfiltered" depending on
+currently matches the configured filter -- either "name starts with the
+`pi-` prefix" or "every group, unfiltered" depending on
 `require_marker`. A group already being watched is never re-registered
 (`_watched_groups` dedup), and a group that stops matching is never
 un-watched -- only an explicit `stop_listening` control line drops any
@@ -117,7 +117,7 @@ class PiBridgeDaemon:
         # only an explicit stop_listening control line drops a watch
         # anywhere in this daemon, same as _handle_line's doc-level handling.
         for group in self._hub.list_groups():
-            if require_marker and "[PI]" not in group:
+            if require_marker and not group.startswith("pi-"):
                 continue
             self.watch_group(group)
 
