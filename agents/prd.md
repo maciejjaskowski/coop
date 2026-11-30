@@ -81,8 +81,8 @@ OTel backend provisioning.
 Docs can optionally be organized into named groups — useful when
 several threads belong to the same larger effort. 
 
-The home page can switch
-into a "group view" that clusters docs by group, with the most
+The home page's thread
+list clusters docs by group, with the most
 recently active group rising to the top. 
 
 An agent watching a whole group is
