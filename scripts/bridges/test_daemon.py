@@ -113,6 +113,39 @@ def test_crash_lands_the_comment_but_pauses_and_flags_the_doc(client, doc):
     assert any("crashed" in r["text"] for r in general["replies"])
 
 
+def test_crash_on_one_doc_does_not_stop_other_docs_from_being_served(client, data_dir):
+    # The actual regression this proves can't happen again: a doc whose
+    # underlying process fails to start even (e.g. the configured pi command
+    # isn't found on PATH) must only pause that one doc -- not raise out of
+    # poll_once()/run_forever() and take down every other doc this same
+    # daemon process is serving.
+    resp_a = client.post("/api/docs", json={"title": "Doc A"})
+    doc_a = resp_a.json()["slug"]
+    resp_b = client.post("/api/docs", json={"title": "Doc B"})
+    doc_b = resp_b.json()["slug"]
+
+    bridge = FakeBridge()
+    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+    daemon.watch_doc(doc_a)
+    daemon.watch_doc(doc_b)
+    bridge.crash_next.add(doc_a)
+
+    _post_comment(client, doc_a, "general", "trigger crash")
+    _post_comment(client, doc_b, "general", "hello from doc b")
+    daemon.poll_once()  # must not raise -- both docs are polled in one cycle
+
+    assert daemon._docs[doc_a].paused
+    assert not daemon._docs[doc_b].paused
+    assert bridge.sent == [(doc_b, "hello from doc b")]  # doc b still fed normally
+    general_b = _section(client, doc_b, "general")
+    assert any(r["text"] == "reply:hello from doc b" for r in general_b["replies"])
+
+    # doc b keeps working on later polls too, undisturbed by doc a's pause.
+    _post_comment(client, doc_b, "general", "still alive")
+    daemon.poll_once()
+    assert bridge.sent == [(doc_b, "hello from doc b"), (doc_b, "still alive")]
+
+
 def test_paused_doc_lands_but_does_not_feed_until_restart_comment(client, doc):
     bridge = FakeBridge()
     daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)

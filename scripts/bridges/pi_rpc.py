@@ -70,14 +70,26 @@ class PiRpcBridge(Bridge):
         self._lock = threading.Lock()
 
     def _start_session(self, doc: str) -> _Session:
-        process = subprocess.Popen(
-            self._argv,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            bufsize=1,  # line-buffered -- both sides exchange one line at a time
-        )
+        try:
+            process = subprocess.Popen(
+                self._argv,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                bufsize=1,  # line-buffered -- both sides exchange one line at a time
+            )
+        except OSError as e:
+            # Covers a missing/unresolvable command (FileNotFoundError), a
+            # command that isn't executable (PermissionError), and any other
+            # OSError the OS can raise trying to spawn the process at all --
+            # none of these ever get as far as producing a _Session, so they
+            # go through the exact same BridgeCrashed contract as a session
+            # dying mid-conversation rather than killing the whole daemon.
+            raise BridgeCrashed(
+                f"pi process for doc {doc!r} failed to start "
+                f"(command {self._argv!r}): {e}"
+            )
         session = _Session(process=process)
         self._sessions[doc] = session
         return session

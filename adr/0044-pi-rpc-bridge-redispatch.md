@@ -89,11 +89,14 @@ complete reply.
 
 A dead process — exited, stdout closed before a reply was read, or an
 unparseable response — marks that session paused and raises the crash
-signal; every subsequent feed call for that doc keeps raising it until the
-session is explicitly discarded and restarted, which also terminates the
-old process if it's still alive. This failure mode stays distinct from an
-outright prompt rejection, which is Pi's own well-formed answer and never
-pauses the session.
+signal; so does the process failing to start at all, for whatever reason
+(a misconfigured command, among others), since that leaves the session no
+better off than one that died partway through. Either way, every
+subsequent feed call for that doc keeps raising it until the session is
+explicitly discarded and restarted, which also terminates the old process
+if it's still alive. This failure mode stays distinct from an outright
+prompt rejection, which is Pi's own well-formed answer and never pauses
+the session.
 
 ### The push daemon
 
@@ -200,7 +203,8 @@ session's answer — started and stopped by hand.
   `comments.jsonl`; this bridge is a client of the same API every other
   agent already uses, so every existing ADR about that API (0028, 0029,
   0035, 0006, 0011) applies unchanged.
-- A crashed Pi process pauses only that one doc's bridge session, not the
+- A crashed Pi process — whether it dies mid-conversation or never manages
+  to start at all — pauses only that one doc's bridge session, not the
   daemon process — other watched docs keep working, and the paused doc
   recovers with a plain comment, no process restart required.
 - If a human doesn't also tell Claude Code's own SKILL.md loop to stop

@@ -160,3 +160,19 @@ def test_garbage_stdout_counts_as_a_crash(tmp_path):
     with pytest.raises(BridgeCrashed):
         bridge.send("doc-f", "hello")
     assert bridge.is_paused("doc-f")
+
+
+def test_unstartable_command_raises_bridge_crashed_not_a_raw_os_error(tmp_path):
+    # The real failure this guards: PI_BRIDGE_PI_COMMAND resolving to a
+    # binary name that isn't on PATH. subprocess.Popen itself never gets far
+    # enough to produce a process, so this must not be allowed to propagate
+    # as a raw FileNotFoundError/OSError -- that would kill the whole daemon
+    # (every doc in every watched group) instead of pausing just this one.
+    missing_command = str(tmp_path / "definitely-not-a-real-pi-binary")
+    bridge = PiRpcBridge(pi_command=missing_command, extra_args=())
+
+    with pytest.raises(BridgeCrashed) as excinfo:
+        bridge.send("doc-h", "hello")
+
+    # The message must be useful for diagnosing *which* command failed.
+    assert missing_command in str(excinfo.value)
