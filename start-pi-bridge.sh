@@ -6,8 +6,8 @@
 #
 # The daemon discovers which groups to bridge on its own by polling the
 # hub's group listing -- no doc or group needs to be named here. Optional:
-# PI_BRIDGE_REQUIRE_MARKER (default "1": only groups whose name contains the
-# literal substring "[PI]" are bridged; "0": every group in the hub is
+# PI_BRIDGE_REQUIRE_MARKER (default "1": only groups whose name starts with
+# the "pi-" prefix are bridged; "0": every group in the hub is
 # bridged, with no filtering at all -- a deliberate, unsafe-by-default
 # opt-in, not a safe fallback), PI_BRIDGE_HUB_URL (default
 # http://127.0.0.1:7010), PI_BRIDGE_AGENT_ID (default pi-rpc-bridge),

@@ -110,9 +110,9 @@ watching any group not already watched that currently qualifies. Whether a
 group qualifies is a single on/off choice the operator sets for the whole
 daemon:
 
-- the default, safer choice watches only a group whose name carries an
-  explicit, deliberately rare marker substring, so an operator opts specific
-  groups in one at a time by including that marker in the group's name;
+- the default, safer choice watches only a group whose name begins with a
+  reserved prefix, so an operator opts specific groups in one at a time by
+  naming them to start with that prefix;
 - the alternate choice drops that filter entirely and watches every group
   in the hub, with no selection at all — a deliberate, explicit opt-in to
   "bridge everything," not a safe fallback, and the operator's own
@@ -219,10 +219,12 @@ session's answer — started and stopped by hand.
   reads the real behavior before flipping it.
 - A group's name, as this daemon's discovery check sees it, is whatever
   canonical form the hub settles a requested group name into, not
-  necessarily the exact characters an operator typed when naming it — an
-  operator relying on the default, marker-required choice should verify
-  their chosen marker actually survives into a real group name before
-  depending on it, rather than assume any arbitrary marker text will.
+  necessarily the exact characters an operator typed when naming it. The
+  reserved prefix was chosen with this in mind: naming a group so that its
+  leading text, once settled into that canonical form, starts with the
+  prefix is sufficient to qualify it, so an operator does not need to type
+  the canonical form itself — only to pick a name whose beginning settles
+  into it.
 - The wire protocol is a format this project doesn't own or define,
   isolated to one piece of the Pi implementation — if a later Pi version's
   own `--mode rpc` schema changes, only that one piece needs to change.
