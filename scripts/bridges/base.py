@@ -1,0 +1,39 @@
+"""Generic bridge interface (ADR 0044).
+
+Deliberately minimal: a `Bridge` owns zero or more independent per-doc
+sessions and exposes three methods. A daemon loop (see `daemon.py`) drives
+it entirely from the outside, over the hub's existing HTTP API -- a bridge
+implementation itself never talks to the hub. Adding a protocol other than
+pi's later means writing one more sibling module implementing this same
+interface, not extending any registry/plugin-loading machinery here.
+"""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+
+
+class BridgeCrashed(Exception):
+    """Raised by `Bridge.send()` when the underlying per-doc session has
+    died (before or during that call). The caller is responsible for not
+    calling `send()` again for that doc until `restart()` is called -- a
+    bridge implementation never silently restarts its own session."""
+
+
+class Bridge(ABC):
+    @abstractmethod
+    def send(self, doc: str, text: str) -> str:
+        """Feed `text` verbatim into `doc`'s own session -- starting one
+        lazily on first use for that doc -- and return that session's
+        reply, verbatim. Raises `BridgeCrashed` if the session's underlying
+        process has died."""
+
+    @abstractmethod
+    def restart(self, doc: str) -> None:
+        """Discard `doc`'s current session, if any (dead or alive), so the
+        next `send()` starts a fresh one. The only recovery path out of a
+        `BridgeCrashed` pause -- never triggered automatically."""
+
+    @abstractmethod
+    def is_paused(self, doc: str) -> bool:
+        """True once `send()` has raised `BridgeCrashed` for `doc` and
+        `restart()` hasn't been called since."""
