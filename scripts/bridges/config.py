@@ -19,8 +19,7 @@ class BridgeConfig:
     agent_id: str = "pi-rpc-bridge"
     pi_command: str = "pi"
     poll_interval_seconds: float = 1.5
-    doc: str | None = None
-    group: str | None = None
+    require_marker: bool = True
 
 
 def load_config() -> BridgeConfig:
@@ -29,6 +28,5 @@ def load_config() -> BridgeConfig:
         agent_id=os.environ.get("PI_BRIDGE_AGENT_ID", "pi-rpc-bridge"),
         pi_command=os.environ.get("PI_BRIDGE_PI_COMMAND", "pi"),
         poll_interval_seconds=float(os.environ.get("PI_BRIDGE_POLL_INTERVAL", "1.5")),
-        doc=os.environ.get("PI_BRIDGE_DOC") or None,
-        group=os.environ.get("PI_BRIDGE_GROUP") or None,
+        require_marker=os.environ.get("PI_BRIDGE_REQUIRE_MARKER", "1") != "0",
     )

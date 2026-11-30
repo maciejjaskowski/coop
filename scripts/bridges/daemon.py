@@ -10,6 +10,16 @@ not fed/replied before a crash is reprocessed as if new on the next poll.
 Accepted, documented gap, not a silent loss: it's always visible again via
 `GET /api/comments`.
 
+Which groups get watched is itself discovered, not configured: every
+`poll_once()` cycle re-polls `GET /api/groups` (`refresh_watched_groups`)
+and starts watching (`watch_group`) any group not already watched that
+currently matches the configured filter -- either "name contains the
+literal substring `[PI]`" or "every group, unfiltered" depending on
+`require_marker`. A group already being watched is never re-registered
+(`_watched_groups` dedup), and a group that stops matching is never
+un-watched -- only an explicit `stop_listening` control line drops any
+watch in this daemon, at either the doc or group level.
+
 Per-doc handling of one notification line, in order:
 
 1. `stop_listening` whose `agent_id` matches ours: drop the watch for that
@@ -70,6 +80,7 @@ class PiBridgeDaemon:
         self._bridge = bridge
         self._agent_id = agent_id
         self._docs: dict[str, _DocState] = {}
+        self._watched_groups: set[str] = set()
 
     def watch_doc(self, doc: str) -> None:
         if doc not in self._docs:
@@ -85,16 +96,33 @@ class PiBridgeDaemon:
         # file under INTERACTIVE_DOCS_DATA directly, which this bridge
         # deliberately never does (HTTP API only, per the grill-me session's
         # Q6 answer).
+        if group in self._watched_groups:
+            self._refresh_group_docs(group)
+            return
         self._hub.listen_group(group, self._agent_id)
+        self._watched_groups.add(group)
         self._refresh_group_docs(group)
 
     def _refresh_group_docs(self, group: str) -> None:
         for entry in self._hub.list_docs(group=group):
             self.watch_doc(entry["slug"])
 
-    def poll_once(self, group: str | None = None) -> None:
-        if group is not None:
-            self._refresh_group_docs(group)
+    def refresh_watched_groups(self, require_marker: bool) -> None:
+        # The discovery layer above watch_group: re-polls GET /api/groups
+        # every cycle and starts watching any group not already watched that
+        # currently matches, the same "poll and pick up what's new, never
+        # un-watch on a passing condition" discipline watch_group's own doc
+        # discovery already applies one level down. A group that stops
+        # matching (e.g. a marker renamed away) is never un-watched here --
+        # only an explicit stop_listening control line drops a watch
+        # anywhere in this daemon, same as _handle_line's doc-level handling.
+        for group in self._hub.list_groups():
+            if require_marker and "[PI]" not in group:
+                continue
+            self.watch_group(group)
+
+    def poll_once(self, require_marker: bool = True) -> None:
+        self.refresh_watched_groups(require_marker)
         for doc, doc_state in list(self._docs.items()):
             self._poll_doc(doc, doc_state)
 
@@ -145,13 +173,13 @@ class PiBridgeDaemon:
 
     def run_forever(
         self,
-        group: str | None = None,
+        require_marker: bool = True,
         poll_interval_seconds: float = 1.5,
         max_iterations: int | None = None,
     ) -> None:
         iterations = 0
         while max_iterations is None or iterations < max_iterations:
-            self.poll_once(group=group)
+            self.poll_once(require_marker=require_marker)
             iterations += 1
             if max_iterations is None or iterations < max_iterations:
                 time.sleep(poll_interval_seconds)
