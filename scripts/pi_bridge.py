@@ -38,7 +38,11 @@ def main() -> None:
         )
         raise SystemExit(1)
 
-    http = httpx.Client(base_url=config.hub_url, timeout=10.0)
+    # trust_env=False: the hub is always localhost-only (ADR 0008), so an
+    # inherited HTTP_PROXY/HTTPS_PROXY from this machine's own environment
+    # (e.g. a corporate proxy) must never be allowed to intercept a call
+    # that was always meant to stay on 127.0.0.1.
+    http = httpx.Client(base_url=config.hub_url, timeout=10.0, trust_env=False)
     hub = HubClient(http)
     bridge = PiRpcBridge(pi_command=config.pi_command)
     daemon = PiBridgeDaemon(hub, bridge, agent_id=config.agent_id)
