@@ -83,15 +83,77 @@ function docCardHtml(d) {
 // --- Split-pane selection state ("one" view, ADR 0045) ---
 let currentSlug = new URLSearchParams(window.location.search).get("doc") || null;
 
+// --- Per-thread scroll position restoration ---
+// Keyed by slug, persisted in localStorage (not sessionStorage) so it survives
+// closing the tab / navigating away and coming back later, not just switching
+// threads within one page session. Saved continuously (debounced) while the
+// user scrolls the iframe's own document, plus flushed once right before we
+// swap the iframe's src away to a different thread (belt-and-suspenders,
+// since the debounce timer would otherwise be lost along with the old
+// document when the iframe navigates).
+const SCROLL_KEY_PREFIX = "scrollPos:";
+let scrollSaveTimer = null;
+let scrollListenerWin = null; // the contentWindow we currently have a scroll listener on
+
+function saveScrollPos(slug, y) {
+  if (!slug) return;
+  localStorage.setItem(SCROLL_KEY_PREFIX + slug, String(y));
+}
+
+function loadScrollPos(slug) {
+  const raw = localStorage.getItem(SCROLL_KEY_PREFIX + slug);
+  if (raw === null) return null;
+  const y = Number(raw);
+  return Number.isFinite(y) ? y : null;
+}
+
+// Flush whatever the currently-attached iframe window's scroll position is,
+// right now, synchronously -- used just before switching the iframe away
+// from the thread it's currently showing.
+function flushCurrentScrollPos() {
+  if (!currentSlug || !scrollListenerWin) return;
+  try {
+    saveScrollPos(currentSlug, scrollListenerWin.scrollY);
+  } catch (e) {
+    // contentWindow may already be torn down; nothing to flush.
+  }
+}
+
+function attachScrollTracking(frame, slug) {
+  const win = frame.contentWindow;
+  if (!win) return;
+  scrollListenerWin = win;
+  const onScroll = () => {
+    clearTimeout(scrollSaveTimer);
+    scrollSaveTimer = setTimeout(() => saveScrollPos(slug, win.scrollY), 200);
+  };
+  win.addEventListener("scroll", onScroll);
+
+  const restore = () => {
+    const y = loadScrollPos(slug);
+    if (y !== null) win.scrollTo(0, y);
+  };
+  // Restore once immediately, and once more shortly after: _template/doc.html
+  // polls /api/state every 2.5s and may re-render content above the fold on
+  // first load, which can reset scroll -- re-applying once near load time
+  // covers that without fighting a user who has already started scrolling.
+  restore();
+  setTimeout(restore, 600);
+}
+
 function selectDoc(slug, { pushState = true } = {}) {
+  flushCurrentScrollPos();
   currentSlug = slug;
+  scrollListenerWin = null;
   const frame = document.getElementById("doc-frame");
   const empty = document.getElementById("right-empty");
   if (slug) {
+    frame.onload = () => attachScrollTracking(frame, slug);
     frame.src = `/${slug}/doc.html`;
     frame.classList.remove("hidden");
     empty.classList.add("hidden");
   } else {
+    frame.onload = null;
     frame.classList.add("hidden");
     frame.removeAttribute("src");
     empty.classList.remove("hidden");
@@ -104,6 +166,8 @@ function selectDoc(slug, { pushState = true } = {}) {
   }
   highlightSelected();
 }
+
+window.addEventListener("beforeunload", flushCurrentScrollPos);
 
 function highlightSelected() {
   document.querySelectorAll("[data-thread-card]").forEach(card => {
