@@ -17,6 +17,26 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 PIDFILE=pi-bridge.pid
 
+# The pi subprocess (ADR 0044) is launched by the daemon below via the bare
+# command "pi", resolved on the daemon's own inherited PATH. On machines
+# where pi is installed via nvm (not on the default PATH), a plain shell
+# that hasn't run `nvm use` has no pi/node on PATH at all, so every pi
+# subprocess fails with FileNotFoundError instead of starting. Source nvm's
+# own init script here (nvm's documented way to pick this up in
+# non-interactive scripts) and switch to the default alias so the daemon
+# -- and anything it forks -- inherits a working PATH. Never let this
+# block starting the daemon: if nvm isn't installed or `nvm use` fails for
+# some reason, fall through and keep going with whatever PATH we already
+# have.
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+  set +u
+  # shellcheck disable=SC1091
+  . "$NVM_DIR/nvm.sh"
+  nvm use default >/dev/null 2>&1 || true
+  set -u
+fi
+
 export INTERACTIVE_DOCS_DATA="${INTERACTIVE_DOCS_DATA:-$HOME/interactive-docs-data}"
 mkdir -p "$INTERACTIVE_DOCS_DATA"
 
