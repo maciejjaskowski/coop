@@ -12,7 +12,7 @@ than constructed here -- dependency injection over parameter drilling, per
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 
 class UnknownSinceId(Exception):
@@ -45,6 +45,11 @@ class HubClient:
             "/api/listen-group", json={"group": group, "agent_id": agent_id}
         )
         resp.raise_for_status()
+
+    def list_groups(self) -> list[str]:
+        resp = self._http.get("/api/groups")
+        resp.raise_for_status()
+        return cast(list[str], resp.json())
 
     def list_docs(self, group: str | None = None) -> list[dict[str, Any]]:
         params: dict[str, Any] = {"group": group} if group is not None else {}

@@ -98,11 +98,35 @@ pauses the session.
 ### The push daemon
 
 The daemon driving this implementation is an HTTP client of the hub like
-any other agent: it registers as a listener (on a single doc, or on every
-doc in a group) through the hub's existing listen endpoints, and polls each
+any other agent: it registers as a listener on every doc in every group it
+watches, through the hub's existing listen endpoints, and polls each
 watched doc's comment-catch-up endpoint on a plain sleep loop (no push
 mechanism exists, same as every other coop reader — ADR 0012). Nothing new
 exists on the hub side for any of this.
+
+Which groups it watches is discovered on its own, not named up front: each
+poll cycle, the daemon resolves the hub's current group listing and starts
+watching any group not already watched that currently qualifies. Whether a
+group qualifies is a single on/off choice the operator sets for the whole
+daemon:
+
+- the default, safer choice watches only a group whose name carries an
+  explicit, deliberately rare marker substring, so an operator opts specific
+  groups in one at a time by including that marker in the group's name;
+- the alternate choice drops that filter entirely and watches every group
+  in the hub, with no selection at all — a deliberate, explicit opt-in to
+  "bridge everything," not a safe fallback, and the operator's own
+  responsibility to use correctly.
+
+A group that stops qualifying later (for example, renamed to drop the
+marker) is never un-watched by this discovery — once watched, a group's
+docs keep getting the same doc-level treatment below until something
+explicitly stops it, mirroring the per-doc "only an explicit stop-listening
+signal drops a watch" rule a few paragraphs down. A group that already
+qualifies is also never re-registered as a listener on a later poll cycle;
+only its current member-doc list is re-resolved each time, the same
+repeated-resolution behavior the previous paragraph's discovery layer
+itself relies on against the hub's group listing.
 
 Watching a group resolves its current member docs through the hub's
 existing doc-listing endpoint (filtered by group) rather than its own
@@ -156,11 +180,13 @@ bridge introduces.
 ### Deployment
 
 A manually started script, modeled on the hub's own start script: same
-PID-file re-run-safety pattern, logging to the doc data directory. Takes
-exactly one of a single doc or a group to watch, plus the bridge's own
-identity, the Pi command to run, the hub's own URL, and a poll interval, as
-configuration this script's entrypoint resolves from its environment — the
-one place this bridge's code reads environment variables directly, per
+single-process, single PID-file, single-log re-run-safety pattern as that
+script, logging to the doc data directory — watching many groups is still
+one process and one log, not one per group. Takes the marker-filtering
+on/off choice described above, plus the bridge's own identity, the Pi
+command to run, the hub's own URL, and a poll interval, as configuration
+this script's entrypoint resolves from its environment — the one place
+this bridge's code reads environment variables directly, per
 `agents/dev-practices.md`'s "never read environment variables directly, go
 through a config object" rule. Not a launchd job, per the grill-me
 session's answer — started and stopped by hand.
@@ -182,6 +208,21 @@ session's answer — started and stopped by hand.
   same comment — this decision's implementation does not prevent that;
   it's a listener-management decision the owner makes through the hub UI
   (ADR 0011).
+- Choosing to drop the marker-filtering requirement is a real footgun, by
+  design: the daemon then watches every group in the hub, forever, with no
+  selection mechanism at all — any doc in any existing or future group gets
+  redispatched into Pi the moment this choice is in effect. This was
+  weighed and chosen deliberately over the safer alternative (treating the
+  same toggle as "bridge nothing" instead), on the reasoning that an
+  operator turning this off has already decided they want everything
+  bridged; it's documented here rather than softened so a future operator
+  reads the real behavior before flipping it.
+- A group's name, as this daemon's discovery check sees it, is whatever
+  canonical form the hub settles a requested group name into, not
+  necessarily the exact characters an operator typed when naming it — an
+  operator relying on the default, marker-required choice should verify
+  their chosen marker actually survives into a real group name before
+  depending on it, rather than assume any arbitrary marker text will.
 - The wire protocol is a format this project doesn't own or define,
   isolated to one piece of the Pi implementation — if a later Pi version's
   own `--mode rpc` schema changes, only that one piece needs to change.
