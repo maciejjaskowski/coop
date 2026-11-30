@@ -24,8 +24,9 @@ semantics as a doc listener), fetching current membership via
 `GET /api/docs?group=<group>`, then tailing `events.jsonl` for what changes
 after that — and still starting a normal per-doc watch for every member doc
 found or announced. A group can also be created with zero docs in it yet
-(`POST /api/groups`), so an empty group still shows up in the hub's "Group
-view" with its own "+ Add thread" affordance.
+(`POST /api/groups`), so an empty group still shows up in the hub's thread
+list, grouped like every other group, with its own "+ Add thread"
+affordance.
 
 ## Consequences
 

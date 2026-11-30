@@ -198,6 +198,18 @@ doc as a subfolder of one `DATA_DIR`, on one port.
 _Avoid_: Server (acceptable for the process itself; "hub" is the
 product-level name for the whole thing, including the landing page).
 
+**View**:
+A whole-page layout the hub's landing page (`index.html`) or a given doc
+(`doc.html`) renders, as opposed to a section's "Tab" (a mutually-exclusive
+pane within one section). "One" is the call sign for the current landing
+page view ([0045](../adr/0045-one-split-pane-view-replaces-index-html.md)):
+a collapsible thread list on the left, paired with a right pane that loads
+the selected thread's `doc.html` in an iframe and keeps its slug in the
+`?doc=` query parameter. The grouped thread list is simply how "one" renders
+the list — there is no separate flat/ungrouped view or toggle between them.
+_Avoid_: Mode, screen (for the whole-page layout); Group view (there is no
+longer a dedicated grouped-vs-flat toggle to name).
+
 **Poll / Poll cycle**:
 The browser's periodic `GET /api/state?doc=<slug>` (and `/api/actions`)
 request, issued every `POLL_MS` (2.5s), which is how the page picks up
