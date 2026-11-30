@@ -1,0 +1,177 @@
+# 0044. A standalone pi-rpc bridge daemon redispatches comments into a per-doc `pi --mode rpc` process, over the hub's existing HTTP API only
+
+Status: Accepted
+
+## Context
+
+The only way an agent reacts to a doc's comments, per SKILL.md, is its own
+loop: `tail -F`/`GET /api/comments` notifications, landed and judged ("edit
+directly" vs. "discuss") by a Claude Code session. That judgment step is a
+mismatch for [Pi](https://pi.dev/) — a different coding-agent harness with
+its own real `--mode rpc` (JSON over stdin/stdout) and `-p`/print modes —
+when the intent (from a grill-me session recorded in the `first-blood` doc,
+group `pi-dev`) is for a comment on a `pi-dev` doc to behave exactly like
+typing into Pi's own CLI prompt, including stateful built-ins like `/clear`.
+Claude Code has no equivalent RPC mode to redispatch into, so this can't be
+folded into the existing agent loop — it needs a separate process driving a
+separate tool.
+
+Resolved during that grill-me session (Q1-Q9, `first-blood` `general`
+section):
+
+- Literal, verbatim redispatch of a comment's text into Pi (not a judged
+  edit/discuss decision) — Pi, specifically, not a generic "any CLI tool"
+  abstraction, though the interface this decision introduces stays generic
+  enough for a future sibling bridge targeting a different tool.
+- A separate bridge **process**, not a change to the SKILL.md loop.
+- **One persistent `pi --mode rpc` subprocess per doc**, stateful across
+  every comment on that doc, not one process per comment — otherwise
+  `/clear` and conversational context would mean nothing.
+- The bridge talks to the hub **only over its existing HTTP API** — no new
+  hub-side route, no filesystem access to the doc data directory.
+- The bridge registers its own agent identity, same as any other agent
+  calling the listen/reply API.
+- On a crashed `pi` process: **flag and pause**, not a silent restart — a
+  human (or a comment) must explicitly ask for a restart.
+- A manually started script, not a launchd job.
+
+This decision is what those answers resolve into. Whether the bridge is the
+*only* reactor on `pi-dev` docs (vs. a parallel Claude Code
+`tail -F`/listener also watching them) is a human/process decision — stop
+listening via the hub UI — not something this decision's implementation
+enforces.
+
+## Decision
+
+### A generic bridge interface, one concrete implementation
+
+A bridge makes commenting on a doc behave like typing into another CLI
+tool's own prompt. The interface is deliberately minimal: an instance owns
+zero or more independent per-doc sessions, and exposes exactly three
+operations — feed a doc's session a piece of text and get its reply back;
+discard a doc's session so the next feed starts a fresh one; and report
+whether a doc's session is currently paused following a crash. A feed call
+raises a dedicated crash signal if the session's underlying process has
+died; the interface never restarts a session on its own, by design — only
+an explicit discard-and-restart call does.
+
+No plugin registry or config-driven loading exists or is needed: a new
+protocol for a different tool is simply a new implementation of the same
+three operations, wired in directly wherever a daemon wants to use it. One
+concrete implementation exists for Pi.
+
+### The Pi implementation
+
+One persistent subprocess per doc, started lazily on that doc's first feed
+call, kept alive (its own stdin/stdout) across every subsequent feed call
+for that doc. Pi's own `--mode rpc` wire format is external to this
+project, owned and defined by Pi itself — not something this decision can
+dictate or guarantee. The implementation therefore documents, in one
+isolated place, the simplest reasonable convention it assumes: one JSON
+object per line each direction, a `text` field out, and the first response
+line's own `text` field (or the whole decoded line, re-serialized, if that
+field is absent) back. Confirming or correcting this convention against
+Pi's actual behavior, if it ever turns out to differ, touches only that one
+isolated piece, nothing else in the bridge or the daemon driving it.
+
+A dead process — exited, or a blank/unparseable response line — marks that
+session paused and raises the crash signal; every subsequent feed call for
+that doc keeps raising it until the session is explicitly discarded and
+restarted, which also terminates the old process if it's still alive.
+
+### The push daemon
+
+The daemon driving this implementation is an HTTP client of the hub like
+any other agent: it registers as a listener (on a single doc, or on every
+doc in a group) through the hub's existing listen endpoints, and polls each
+watched doc's comment-catch-up endpoint on a plain sleep loop (no push
+mechanism exists, same as every other coop reader — ADR 0012). Nothing new
+exists on the hub side for any of this.
+
+Watching a group resolves its current member docs through the hub's
+existing doc-listing endpoint (filtered by group) rather than its own
+one-time snapshot: a doc joining the group later is picked up by
+re-resolving that same listing every poll cycle, not by tailing the
+group's own event stream the way SKILL.md's agent loop does — tailing that
+stream would mean reading a file under the doc data directory directly,
+which this bridge deliberately never does. A stale/unknown catch-up cursor
+is recovered by re-polling from scratch, the same "surface, don't silently
+drop" discipline SKILL.md documents for its own agent loop, except here
+"surface" means "catch up from scratch" rather than alerting a human
+mid-conversation.
+
+Per notification line, the daemon:
+
+1. Drops its own watch for a doc on a "stop listening" control line
+   addressed to its own agent identity; ignores one addressed to any other
+   identity, same as SKILL.md's agent loop.
+2. Skips any line carrying no comment text or no target section (e.g. a tag
+   request) — this bridge makes no edit/discuss judgment and applies no
+   tags/sections itself, only verbatim text redispatch, unlike the
+   SKILL.md loop.
+3. Otherwise **always** lands the comment first (idempotent, so repeating
+   it after a daemon restart is harmless), so it stays visible in the
+   doc's own state regardless of what happens next. Then:
+   - if that doc's bridge is paused and the comment's text mentions
+     "restart" (case-insensitive): treated as an instruction to the
+     bridge, not content for Pi — the session is discarded and restarted,
+     the pause clears, and a confirmation reply is posted. This is the
+     simplest of the restart triggers raised in the grill-me session: no
+     new hub state, no out-of-band signal, just an ordinary comment.
+   - if that doc's bridge is paused and the text doesn't mention
+     "restart": the comment stays landed but is not fed to the session,
+     and no further reply is posted — avoids re-posting the crash flag on
+     every single comment made while paused.
+   - otherwise: fed verbatim to the session. A crash signal pauses that
+     doc and posts a reply flagging the crash and inviting a "restart"
+     comment; a normal reply posts the session's own response text back,
+     verbatim, the same way.
+
+The daemon process itself holds no durable state beyond its own in-memory
+catch-up cursor and pause bookkeeping per doc, and each doc's running Pi
+subprocess — restarting the daemon loses both, but loses no comment: the
+hub's catch-up endpoint replays anything missed (ADR 0029), landing a
+second time is a no-op (ADR 0035), and a comment that was landed but not
+yet fed/replied before a crash is simply reprocessed as if new on the next
+poll. This is an accepted, documented gap matching the hub's existing
+single-process, at-least-once delivery model, not a new failure mode this
+bridge introduces.
+
+### Deployment
+
+A manually started script, modeled on the hub's own start script: same
+PID-file re-run-safety pattern, logging to the doc data directory. Takes
+exactly one of a single doc or a group to watch, plus the bridge's own
+identity, the Pi command to run, the hub's own URL, and a poll interval, as
+configuration this script's entrypoint resolves from its environment — the
+one place this bridge's code reads environment variables directly, per
+`agents/dev-practices.md`'s "never read environment variables directly, go
+through a config object" rule. Not a launchd job, per the grill-me
+session's answer — started and stopped by hand.
+
+## Consequences
+
+- `pi-dev` docs get a reactor that behaves like a real Pi CLI session —
+  stateful context, literal `/clear` support — with zero hub-side API
+  changes.
+- The hub gains no new route, no new storage shape, and no new writer of
+  `comments.jsonl`; this bridge is a client of the same API every other
+  agent already uses, so every existing ADR about that API (0028, 0029,
+  0035, 0006, 0011) applies unchanged.
+- A crashed Pi process pauses only that one doc's bridge session, not the
+  daemon process — other watched docs keep working, and the paused doc
+  recovers with a plain comment, no process restart required.
+- If a human doesn't also tell Claude Code's own SKILL.md loop to stop
+  listening on a `pi-dev` doc, both it and this bridge would react to the
+  same comment — this decision's implementation does not prevent that;
+  it's a listener-management decision the owner makes through the hub UI
+  (ADR 0011).
+- The assumed wire protocol is an assumption about a format this project
+  doesn't own or define, isolated to one piece of the Pi implementation —
+  if Pi's real `--mode rpc` schema differs, only that one piece needs to
+  change.
+- The bridge's own tests fake the Pi subprocess (a small stand-in script,
+  not the real binary) and exercise the hub itself only through its
+  existing test client against a throwaway data directory — no real Pi
+  binary or running hub server is required to verify this decision's
+  behavior.
