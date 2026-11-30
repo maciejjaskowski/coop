@@ -146,6 +146,45 @@ def test_crash_on_one_doc_does_not_stop_other_docs_from_being_served(client, dat
     assert bridge.sent == [(doc_b, "hello from doc b"), (doc_b, "still alive")]
 
 
+def test_hub_land_failure_on_one_doc_does_not_stop_other_docs_from_being_served(client, data_dir):
+    # The regression this proves can't happen again: self._hub.land()
+    # raising (e.g. httpx.HTTPStatusError from a 404 on POST
+    # /api/comment/land, as actually happened in prod) must stay scoped to
+    # that one doc's line -- not propagate out of poll_once()/run_forever()
+    # and kill the daemon for every other doc.
+    resp_a = client.post("/api/docs", json={"title": "Doc A"})
+    doc_a = resp_a.json()["slug"]
+    resp_b = client.post("/api/docs", json={"title": "Doc B"})
+    doc_b = resp_b.json()["slug"]
+
+    bridge = FakeBridge()
+    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+    daemon.watch_doc(doc_a)
+    daemon.watch_doc(doc_b)
+
+    real_land = daemon._hub.land
+
+    def failing_land(doc, section_id, comment_id):
+        if doc == doc_a:
+            raise RuntimeError("404 Not Found")
+        return real_land(doc, section_id, comment_id)
+
+    daemon._hub.land = failing_land
+
+    _post_comment(client, doc_a, "general", "trigger land failure")
+    _post_comment(client, doc_b, "general", "hello from doc b")
+    daemon.poll_once()  # must not raise -- both docs are polled in one cycle
+
+    assert bridge.sent == [(doc_b, "hello from doc b")]  # doc b still fed normally
+    general_b = _section(client, doc_b, "general")
+    assert any(r["text"] == "reply:hello from doc b" for r in general_b["replies"])
+
+    # doc b keeps working on later polls too, undisturbed by doc a's failure.
+    _post_comment(client, doc_b, "general", "still alive")
+    daemon.poll_once()
+    assert bridge.sent == [(doc_b, "hello from doc b"), (doc_b, "still alive")]
+
+
 def test_paused_doc_lands_but_does_not_feed_until_restart_comment(client, doc):
     bridge = FakeBridge()
     daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)

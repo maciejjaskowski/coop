@@ -152,7 +152,16 @@ class PiBridgeDaemon:
         text = line["text"] or ""
         comment_id = line["id"]
 
-        self._hub.land(doc, section_id, comment_id)
+        try:
+            self._hub.land(doc, section_id, comment_id)
+        except Exception as e:
+            # A hub-API failure here (e.g. httpx.HTTPStatusError from a 404
+            # on POST /api/comment/land) must stay scoped to this one doc's
+            # line, same isolation discipline as BridgeCrashed below -- it
+            # must never propagate out of _poll_doc/poll_once and take down
+            # every other doc this daemon is serving.
+            logger.error("doc %s: comment/land failed for comment %s: %s", doc, comment_id, e)
+            return
 
         if doc_state.paused:
             if RESTART_KEYWORD in text.lower():
