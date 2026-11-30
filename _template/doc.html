@@ -502,10 +502,11 @@
 </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans leading-relaxed">
-<div id="toc-panel" class="hidden xl:flex flex-col fixed left-4 top-24 w-60 max-h-[calc(100vh-7rem)] gap-2 z-10">
+<div id="toc-panel" class="hidden xl:flex flex-col fixed left-4 top-24 w-60 max-h-[calc(100vh-7rem)] gap-2 z-10 overflow-y-auto">
   <nav id="toc" class="min-h-0 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-sm"></nav>
   <div id="toc-metrics" class="shrink-0 bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-xs"></div>
   <div id="toc-tasks" class="shrink-0 bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-xs"></div>
+  <div id="new-section-control" class="shrink-0 bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-xs flex flex-col gap-2"></div>
 </div>
 <div class="max-w-6xl mx-auto px-6 py-10">
   <header class="border-b border-slate-200 pb-6 mb-8">
@@ -523,7 +524,6 @@
     </div>
     <button type="button" id="add-column-right" class="shrink-0 self-stretch w-6 text-slate-300 hover:text-indigo-600 border border-dashed border-slate-200 rounded" title="Add column on the right">+</button>
   </div>
-  <div class="mt-8 pt-4 border-t border-slate-200 flex gap-6" id="new-section-control"></div>
   <datalist id="tag-suggestions">
     <option value="done"></option>
     <option value="in-progress"></option>
@@ -945,14 +945,14 @@ function newSubthreadForm(target) {
 // the sentinel "__doc__" here since this isn't about any existing section.
 function newSectionForm() {
   return `
-    <button type="button" id="new-section-toggle" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800" onclick="document.getElementById('new-section-form').classList.toggle('hidden'); document.getElementById('new-section-toggle').classList.toggle('hidden');">+ Add a new section</button>
-    <form id="new-section-form" class="hidden mt-2 space-y-2 border border-dashed border-slate-300 rounded p-3" onsubmit="return submitNewSection(event)">
-      <div class="text-xs font-semibold text-slate-500">New section</div>
-      <input type="text" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" placeholder="Title…" required>
-      <textarea rows="2" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" placeholder="What is this section for? (helps the agent understand its purpose)" required data-attachable="true" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.target.form.requestSubmit();}"></textarea>
-      <div class="flex gap-2">
-        <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">Create</button>
-        <button type="button" class="text-sm text-slate-500" onclick="document.getElementById('new-section-form').classList.add('hidden'); document.getElementById('new-section-form').reset(); document.getElementById('new-section-toggle').classList.remove('hidden');">Cancel</button>
+    <button type="button" id="new-section-toggle" class="text-left text-[11px] font-semibold text-indigo-600 hover:text-indigo-800" onclick="document.getElementById('new-section-form').classList.toggle('hidden'); document.getElementById('new-section-toggle').classList.toggle('hidden');">+ Add a new section</button>
+    <form id="new-section-form" class="hidden mt-1 space-y-1.5 border border-dashed border-slate-300 rounded p-2" onsubmit="return submitNewSection(event)">
+      <div class="text-[10px] font-semibold text-slate-500">New section</div>
+      <input type="text" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" placeholder="Title…" required>
+      <textarea rows="2" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" placeholder="What is this section for? (helps the agent understand its purpose)" required data-attachable="true" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.target.form.requestSubmit();}"></textarea>
+      <div class="flex flex-col gap-1">
+        <button class="bg-indigo-600 text-white text-xs font-semibold px-3 py-1.5 rounded">Create</button>
+        <button type="button" class="text-xs text-slate-500" onclick="document.getElementById('new-section-form').classList.add('hidden'); document.getElementById('new-section-form').reset(); document.getElementById('new-section-toggle').classList.remove('hidden');">Cancel</button>
       </div>
       <div class="flex items-center gap-2">${attachControlHtml()}</div>
     </form>`;
@@ -1085,14 +1085,14 @@ async function deleteNote(id) {
 // fallback an unassigned section already uses (see groupSectionsByColumn()).
 function newNoteForm() {
   return `
-    <button type="button" id="new-note-toggle" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800" onclick="document.getElementById('new-note-form').classList.toggle('hidden'); document.getElementById('new-note-toggle').classList.toggle('hidden');">+ Dodaj notatkę</button>
-    <form id="new-note-form" class="hidden mt-2 space-y-2 border border-dashed border-slate-300 rounded p-3" onsubmit="return submitNewNote(event)">
-      <div class="text-xs font-semibold text-slate-500">New note</div>
-      <input type="text" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" placeholder="Title…" required>
-      <textarea rows="3" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" placeholder="Markdown…" data-attachable="true"></textarea>
-      <div class="flex gap-2">
-        <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">Create</button>
-        <button type="button" class="text-sm text-slate-500" onclick="document.getElementById('new-note-form').classList.add('hidden'); document.getElementById('new-note-form').reset(); document.getElementById('new-note-toggle').classList.remove('hidden');">Cancel</button>
+    <button type="button" id="new-note-toggle" class="text-left text-[11px] font-semibold text-indigo-600 hover:text-indigo-800" onclick="document.getElementById('new-note-form').classList.toggle('hidden'); document.getElementById('new-note-toggle').classList.toggle('hidden');">+ Dodaj notatkę</button>
+    <form id="new-note-form" class="hidden mt-1 space-y-1.5 border border-dashed border-slate-300 rounded p-2" onsubmit="return submitNewNote(event)">
+      <div class="text-[10px] font-semibold text-slate-500">New note</div>
+      <input type="text" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" placeholder="Title…" required>
+      <textarea rows="3" class="w-full border border-slate-300 rounded px-2 py-1 text-xs" placeholder="Markdown…" data-attachable="true"></textarea>
+      <div class="flex flex-col gap-1">
+        <button class="bg-indigo-600 text-white text-xs font-semibold px-3 py-1.5 rounded">Create</button>
+        <button type="button" class="text-xs text-slate-500" onclick="document.getElementById('new-note-form').classList.add('hidden'); document.getElementById('new-note-form').reset(); document.getElementById('new-note-toggle').classList.remove('hidden');">Cancel</button>
       </div>
       <div class="flex items-center gap-2">${attachControlHtml()}</div>
     </form>`;
@@ -1635,7 +1635,7 @@ async function submitSharedNote(event) {
 // exists. render() hides this button once lastState.sections already has
 // that id, so it only ever shows for a doc that hasn't added one yet.
 function sharedNoteButtonHtml() {
-  return `<button type="button" id="add-shared-note-btn" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800" onclick="submitAddSharedNoteSection(this)">+ Add shared note</button>`;
+  return `<button type="button" id="add-shared-note-btn" class="text-left text-[11px] font-semibold text-indigo-600 hover:text-indigo-800" onclick="submitAddSharedNoteSection(this)">+ Add shared note</button>`;
 }
 
 async function submitAddSharedNoteSection(btn) {
@@ -3052,7 +3052,7 @@ document.addEventListener("drop", event => {
   attachFilesToTextarea(textarea, files);
 });
 
-document.getElementById("new-section-control").innerHTML = newSectionForm() + newNoteForm() + sharedNoteButtonHtml();
+document.getElementById("new-section-control").innerHTML = `<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Add</div>` + newSectionForm() + newNoteForm() + sharedNoteButtonHtml();
 document.getElementById("add-column-left").addEventListener("click", () => addColumn("left"));
 document.getElementById("add-column-right").addEventListener("click", () => addColumn("right"));
 
