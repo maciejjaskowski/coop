@@ -64,20 +64,36 @@ concrete implementation exists for Pi.
 
 One persistent subprocess per doc, started lazily on that doc's first feed
 call, kept alive (its own stdin/stdout) across every subsequent feed call
-for that doc. Pi's own `--mode rpc` wire format is external to this
-project, owned and defined by Pi itself — not something this decision can
-dictate or guarantee. The implementation therefore documents, in one
-isolated place, the simplest reasonable convention it assumes: one JSON
-object per line each direction, a `text` field out, and the first response
-line's own `text` field (or the whole decoded line, re-serialized, if that
-field is absent) back. Confirming or correcting this convention against
-Pi's actual behavior, if it ever turns out to differ, touches only that one
-isolated piece, nothing else in the bridge or the daemon driving it.
+for that doc, started with `--no-session` so the bridge-managed turns on
+that stdin/stdout pair are not also persisted as a CLI session file.
 
-A dead process — exited, or a blank/unparseable response line — marks that
-session paused and raises the crash signal; every subsequent feed call for
-that doc keeps raising it until the session is explicitly discarded and
-restarted, which also terminates the old process if it's still alive.
+Pi's own `--mode rpc` wire format is external to this project, owned and
+defined by Pi itself. This implementation speaks that protocol, confirmed
+against Pi's own published reference for it and against a direct run of
+the installed binary, isolated to one piece of the Pi implementation: a
+strict one-JSON-object-per-line exchange each direction. A feed call
+becomes a request asking Pi to run that text as a prompt, carrying a
+per-session incrementing correlation id. The matching reply to that
+request reports only whether the prompt was accepted for processing, not
+the eventual answer — an outright rejection (for example, no model
+configured) is a normal, reportable outcome, not a crash, and its error
+text becomes the reply text. Once accepted, unless Pi reports the prompt
+was already fully handled without starting any run, the implementation
+keeps reading Pi's subsequent stream of activity notifications,
+accumulating the incremental reply-text fragments they carry, until Pi
+signals that it has no further automatic work queued for that run — a
+distinct, later signal from the one marking just that one run's own end,
+since retries, compaction, or follow-up work can still continue past that
+point. Only the no-further-work signal means the accumulated text is the
+complete reply.
+
+A dead process — exited, stdout closed before a reply was read, or an
+unparseable response — marks that session paused and raises the crash
+signal; every subsequent feed call for that doc keeps raising it until the
+session is explicitly discarded and restarted, which also terminates the
+old process if it's still alive. This failure mode stays distinct from an
+outright prompt rejection, which is Pi's own well-formed answer and never
+pauses the session.
 
 ### The push daemon
 
@@ -166,10 +182,9 @@ session's answer — started and stopped by hand.
   same comment — this decision's implementation does not prevent that;
   it's a listener-management decision the owner makes through the hub UI
   (ADR 0011).
-- The assumed wire protocol is an assumption about a format this project
-  doesn't own or define, isolated to one piece of the Pi implementation —
-  if Pi's real `--mode rpc` schema differs, only that one piece needs to
-  change.
+- The wire protocol is a format this project doesn't own or define,
+  isolated to one piece of the Pi implementation — if a later Pi version's
+  own `--mode rpc` schema changes, only that one piece needs to change.
 - The bridge's own tests fake the Pi subprocess (a small stand-in script,
   not the real binary) and exercise the hub itself only through its
   existing test client against a throwaway data directory — no real Pi

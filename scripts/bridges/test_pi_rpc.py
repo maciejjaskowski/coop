@@ -6,7 +6,10 @@ run directly with `.venv/bin/python -m pytest scripts/bridges/`.
 No real `pi` binary is used or required -- a tiny fake Python script stands
 in for it (ADR 0044's "fake, don't require pi installed" constraint),
 exercising the real `subprocess.Popen` plumbing end to end: real pipes,
-real JSON lines, real process exit codes.
+real JSON lines, real process exit codes. Each fake speaks Pi's real
+`--mode rpc` wire shape (a `prompt` response followed, when a run starts,
+by a `message_update`/`text_delta` stream ending in `agent_settled`) rather
+than the flat `{"text": ...}` guess this bridge started with.
 """
 import os
 import sys
@@ -23,7 +26,37 @@ ECHO_PI = textwrap.dedent("""\
     import sys, json
     for line in sys.stdin:
         req = json.loads(line)
-        sys.stdout.write(json.dumps({"text": "echo:" + req["text"]}) + "\\n")
+        rid = req["id"]
+        sys.stdout.write(json.dumps({
+            "id": rid, "type": "response", "command": "prompt",
+            "success": True, "data": {"disposition": "started"},
+        }) + "\\n")
+        sys.stdout.flush()
+        sys.stdout.write(json.dumps({
+            "type": "message_update",
+            "assistantMessageEvent": {
+                "type": "text_delta", "contentIndex": 0, "delta": "echo:",
+            },
+        }) + "\\n")
+        sys.stdout.write(json.dumps({
+            "type": "message_update",
+            "assistantMessageEvent": {
+                "type": "text_delta", "contentIndex": 0, "delta": req["message"],
+            },
+        }) + "\\n")
+        sys.stdout.write(json.dumps({"type": "agent_end", "messages": [], "willRetry": False}) + "\\n")
+        sys.stdout.write(json.dumps({"type": "agent_settled", "aborted": False}) + "\\n")
+        sys.stdout.flush()
+    """)
+
+NO_MODEL_PI = textwrap.dedent("""\
+    import sys, json
+    for line in sys.stdin:
+        req = json.loads(line)
+        sys.stdout.write(json.dumps({
+            "id": req["id"], "type": "response", "command": "prompt",
+            "success": False, "error": "No API key found for the selected model.",
+        }) + "\\n")
         sys.stdout.flush()
     """)
 
@@ -79,6 +112,18 @@ def test_independent_sessions_per_doc(tmp_path):
     finally:
         bridge.restart("doc-a")
         bridge.restart("doc-b")
+
+
+def test_success_false_response_is_a_reply_not_a_crash(tmp_path):
+    # A model-not-configured-style rejection is pi's own, well-formed answer
+    # to the prompt -- surfaced as reply text, the session stays usable.
+    bridge = _fake_pi(tmp_path, "no_model_pi.py", NO_MODEL_PI)
+    try:
+        reply = bridge.send("doc-g", "hello")
+        assert reply == "pi error: No API key found for the selected model."
+        assert not bridge.is_paused("doc-g")
+    finally:
+        bridge.restart("doc-g")
 
 
 def test_crashed_process_pauses_and_raises(tmp_path):

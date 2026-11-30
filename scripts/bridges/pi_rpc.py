@@ -5,20 +5,36 @@ comment like "/clear" resets that doc's own pi context the same way it
 would in a real CLI session, instead of starting a fresh process per
 comment.
 
-Wire protocol -- a documented choice, not a verified fact: pi's real
-`--mode rpc` JSON schema isn't available to check against in this
-environment, so this bridge picks the simplest reasonable shape, one JSON
-object per line each direction: request `{"text": <comment text>}`,
-response read as one line of JSON off stdout, whose own `"text"` field
-(falling back to re-serializing the whole decoded object if `"text"` is
-absent) becomes the reply posted back to the doc. Swap this encode/decode
-if the real protocol turns out to differ -- it's isolated to `send()`
-below, nothing else in this module or `daemon.py` assumes a particular wire
-shape.
+Wire protocol -- Pi's real `--mode rpc` JSONL protocol, verified against the
+`@earendil-works/pi-coding-agent` package's own `docs/rpc.md`,
+`docs/rpc-commands.md`, and `docs/json.md`, plus a by-hand run of the
+installed `pi` binary: one JSON record per line each direction.
 
-A dead/crashed subprocess (exited, or a blank/non-JSON stdout line) marks
-that doc's session paused and raises `BridgeCrashed` -- this bridge never
-restarts a session on its own; only an explicit `restart()` call does.
+Outgoing: a `prompt` command, `{"id": <generated>, "type": "prompt",
+"message": <comment text>}`.
+
+Incoming, in order:
+1. One `response` record for that same `id`. `success: false` means the
+   prompt was rejected before any run started (for example, no model
+   configured) -- this is a normal, reportable outcome, not a crash; its
+   `error` string becomes the reply text. `success: true` means the prompt
+   was accepted ("started"), queued, or already fully "handled" (e.g. an
+   extension command) -- see `data.disposition`.
+2. If a run started (not "handled"), a stream of session-event records
+   follows with no `id`: `message_update` events whose
+   `assistantMessageEvent.type == "text_delta"` are accumulated (by
+   `.delta`) until an `agent_settled` event arrives, which is the signal
+   that Pi has no more automatic work queued for this run (`agent_end`
+   fires earlier but can still be followed by retries/compaction/follow-up
+   work, so it is not the completion signal). The accumulated text becomes
+   the reply.
+
+A dead/crashed subprocess (exited, a closed stdout before a record was
+read, or an unparseable stdout line) marks that doc's session paused and
+raises `BridgeCrashed` -- this bridge never restarts a session on its own;
+only an explicit `restart()` call does. A clean `success: false` response
+from Pi itself (e.g. "no model configured") is distinct from this: it is
+surfaced as an ordinary reply, not a crash.
 """
 from __future__ import annotations
 
@@ -26,6 +42,7 @@ import json
 import subprocess
 import threading
 from dataclasses import dataclass
+from typing import Any
 
 from bridges.base import Bridge, BridgeCrashed
 
@@ -34,13 +51,19 @@ from bridges.base import Bridge, BridgeCrashed
 class _Session:
     process: subprocess.Popen[str]
     paused: bool = False
+    _next_id: int = 1
+
+    def next_id(self) -> str:
+        request_id = f"req-{self._next_id}"
+        self._next_id += 1
+        return request_id
 
 
 class PiRpcBridge(Bridge):
     def __init__(
         self,
         pi_command: str = "pi",
-        extra_args: tuple[str, ...] = ("--mode", "rpc"),
+        extra_args: tuple[str, ...] = ("--mode", "rpc", "--no-session"),
     ):
         self._argv = [pi_command, *extra_args]
         self._sessions: dict[str, _Session] = {}
@@ -69,33 +92,83 @@ class PiRpcBridge(Bridge):
                     f"pi-rpc session for doc {doc!r} is paused -- call restart() first"
                 )
 
-            stdin = session.process.stdin
-            stdout = session.process.stdout
-            assert stdin is not None and stdout is not None
             try:
-                stdin.write(json.dumps({"text": text}) + "\n")
-                stdin.flush()
-                line = stdout.readline()
-            except (BrokenPipeError, OSError):
-                line = ""
-
-            if session.process.poll() is not None or not line:
+                return self._send_locked(doc, session, text)
+            except BridgeCrashed:
                 session.paused = True
-                raise BridgeCrashed(
-                    f"pi process for doc {doc!r} exited (code {session.process.poll()})"
-                )
+                raise
 
-            try:
-                response = json.loads(line)
-            except json.JSONDecodeError:
-                session.paused = True
-                raise BridgeCrashed(
-                    f"pi process for doc {doc!r} sent a non-JSON response: {line!r}"
-                )
+    def _send_locked(self, doc: str, session: _Session, text: str) -> str:
+        stdin = session.process.stdin
+        stdout = session.process.stdout
+        assert stdin is not None and stdout is not None
 
-        if isinstance(response, dict) and "text" in response:
-            return str(response["text"])
-        return json.dumps(response)
+        request_id = session.next_id()
+        command = {"id": request_id, "type": "prompt", "message": text}
+        try:
+            stdin.write(json.dumps(command) + "\n")
+            stdin.flush()
+        except (BrokenPipeError, OSError) as e:
+            raise BridgeCrashed(f"pi process for doc {doc!r}: failed writing to stdin: {e}")
+
+        response = self._read_record(doc, session, stdout)
+        if response.get("type") != "response" or response.get("id") != request_id:
+            raise BridgeCrashed(
+                f"pi process for doc {doc!r} sent an unexpected record instead of a "
+                f"'prompt' response: {response!r}"
+            )
+
+        if not response.get("success", False):
+            error = response.get("error", "unknown error")
+            return f"pi error: {error}"
+
+        disposition = (response.get("data") or {}).get("disposition")
+        if disposition == "handled":
+            # No run started for this prompt (e.g. an extension command
+            # consumed it directly) -- nothing further to wait for.
+            return ""
+
+        return self._collect_reply(doc, session, stdout)
+
+    def _collect_reply(self, doc: str, session: _Session, stdout: Any) -> str:
+        chunks: list[str] = []
+        while True:
+            event = self._read_record(doc, session, stdout)
+            event_type = event.get("type")
+            if event_type == "message_update":
+                assistant_event = event.get("assistantMessageEvent") or {}
+                if assistant_event.get("type") == "text_delta":
+                    chunks.append(str(assistant_event.get("delta", "")))
+            elif event_type == "agent_settled":
+                return "".join(chunks)
+            # Every other event type (agent_end, turn_start, turn_end,
+            # tool-execution events, bash_execution_update, ...) is activity
+            # this bridge has no opinion on; keep reading until agent_settled.
+
+    def _read_record(self, doc: str, session: _Session, stdout: Any) -> dict[str, Any]:
+        try:
+            line = stdout.readline()
+        except (BrokenPipeError, OSError) as e:
+            raise BridgeCrashed(f"pi process for doc {doc!r}: failed reading stdout: {e}")
+
+        if session.process.poll() is not None or not line:
+            raise BridgeCrashed(
+                f"pi process for doc {doc!r} exited (code {session.process.poll()})"
+            )
+
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            raise BridgeCrashed(
+                f"pi process for doc {doc!r} sent a non-JSON line: {line!r}"
+            )
+
+        if not isinstance(record, dict):
+            raise BridgeCrashed(
+                f"pi process for doc {doc!r} sent a non-object JSON record: {line!r}"
+            )
+
+        return record
 
     def restart(self, doc: str) -> None:
         with self._lock:
