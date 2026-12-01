@@ -406,6 +406,36 @@ def test_repolling_an_already_watched_group_does_not_reissue_listen_group(client
     assert listen_group_calls == ["pi-team"]  # only issued once, not once per poll cycle
 
 
+def test_discovery_survives_a_hub_failure_and_recovers_on_the_next_cycle(client, data_dir):
+    # The regression this proves can't happen again: a transient hub outage
+    # (e.g. an httpx connection error from list_groups while the hub process
+    # is restarting) surfacing from refresh_watched_groups must cost
+    # discovery one skipped poll_once() cycle, not the whole bridge
+    # process -- every doc's worker thread is daemon=True, so this process
+    # dying would silently kill every other doc's thread along with it, not
+    # just the one discovery cycle that actually failed.
+    _seed_group(client, "pi-team")
+    bridge = FakeBridge()
+    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+
+    real_list_groups = daemon._hub.list_groups
+    should_fail = [True]
+
+    def flaky_list_groups():
+        if should_fail[0]:
+            should_fail[0] = False
+            raise RuntimeError("hub unreachable")
+        return real_list_groups()
+
+    daemon._hub.list_groups = flaky_list_groups
+
+    daemon.poll_once(require_marker=True)  # discovery fails, but must not raise
+    assert daemon._watched_groups == set()
+
+    daemon.poll_once(require_marker=True)  # next cycle recovers normally
+    assert daemon._watched_groups == {"pi-team"}
+
+
 def test_stop_listening_for_our_agent_id_drops_the_watch(client, doc, make_daemon):
     bridge = FakeBridge()
     daemon = make_daemon(HubClient(client), bridge)

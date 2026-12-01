@@ -232,6 +232,12 @@ session's answer — started and stopped by hand.
   delays discovery or any other doc's own catch-up-land-feed-reply cycle —
   this is what makes the daemon able to serve many docs well even when one
   of them is mid-conversation with Pi for a long stretch.
+- The discovery loop itself is isolated the same way a doc's own thread is:
+  a hub-API failure there (for example, the hub being transiently
+  unreachable) costs discovery one skipped poll cycle, not the daemon
+  process itself — since every doc's worker thread is daemon-owned by this
+  same process, losing the process would otherwise take down every
+  currently-working doc along with the one cycle that actually failed.
 - If a human doesn't also tell Claude Code's own SKILL.md loop to stop
   listening on a `pi-dev` doc, both it and this bridge would react to the
   same comment — this decision's implementation does not prevent that;

@@ -76,6 +76,17 @@ an unhandled error of any other kind inside a doc's worker loop is also
 caught there and logged, so one doc's own thread outliving a bug never
 takes any other doc's thread -- or the main discovery thread -- down with
 it.
+
+The main (discovery) thread gets the same treatment, one level up:
+`poll_once` catches any unhandled error from `refresh_watched_groups` (e.g.
+a transient hub outage surfacing as an httpx connection error from
+`list_groups`/`list_docs`/`listen_group`) and logs it rather than letting
+it propagate out of `run_forever`'s loop. This matters beyond discovery
+itself staying up: every doc's worker thread is started with `daemon=True`
+(see `watch_doc`), so this process dying would take every one of those
+threads down with it too, even ones with nothing to do with the hub
+outage -- a transient hub outage must cost the discovery loop one skipped
+cycle, not the whole bridge process.
 """
 from __future__ import annotations
 
@@ -193,7 +204,21 @@ class PiBridgeDaemon:
         # _run_doc_worker below) -- it is no longer driven from here, so
         # that one doc's slow `pi` reply can never delay this method, or any
         # other doc's thread, from running.
-        self.refresh_watched_groups(require_marker)
+        #
+        # An unhandled exception here (e.g. an httpx connection error from
+        # the hub being transiently unreachable, a real production case) is
+        # caught and logged rather than left to propagate out of
+        # run_forever's loop: every doc's worker thread is daemon=True, so
+        # this process dying would silently kill every one of them too, not
+        # just stall discovery for a cycle. Same isolation discipline as
+        # _run_doc_worker's own per-doc try/except below, just at the main
+        # thread's discovery granularity instead.
+        try:
+            self.refresh_watched_groups(require_marker)
+        except Exception:
+            logger.exception(
+                "discovery: unhandled error refreshing watched groups, will retry next cycle"
+            )
 
     def _run_doc_worker(self, doc: str, doc_state: _DocState) -> None:
         # One doc's entire poll/land/feed/reply loop, isolated in its own
