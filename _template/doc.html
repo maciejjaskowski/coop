@@ -544,6 +544,7 @@
       <h1 class="text-3xl font-bold">{{DOC_TITLE}}</h1>
       <span id="doc-group" class="hidden inline-block px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-slate-100 text-slate-500"></span>
     </div>
+    <span id="sensitive-badge" class="hidden text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-0.5 mt-1">Sensitive information</span>
     <p id="status" class="text-xs text-slate-400 mt-2">connecting…</p>
     <p id="doc-listeners" class="hidden text-xs text-slate-400 mt-1"></p>
   </header>
@@ -678,14 +679,31 @@ function bubble(entry, who, accent, targetId) {
   const replyAsSubthread = entry.id
     ? `<button type="button" class="ml-1 text-[10px] text-slate-400 hover:text-indigo-600 align-middle" onclick="openSubthreadFor('${targetId}', '${entry.id}')">↳ reply as subthread</button>`
     : "";
-  return `
-    <div class="mt-2 pl-3 border-l-2 ${accent} text-sm ${who === "claude" ? "bg-indigo-50 rounded-r p-2" : ""} ${isPending ? "opacity-70" : ""}">
+  const isThinking = who === "claude" && entry.kind === "thinking";
+  const header = `
       <span class="font-semibold ${who === "claude" ? "text-indigo-700" : "text-slate-600"}">${who}</span>
       <span class="text-slate-400 text-xs ml-1">${entry.ts || ""}</span>
       ${isNew ? `<span class="ml-1 text-[10px] font-bold text-rose-600 align-middle">NEW</span>` : ""}
       ${isPending ? `<span class="ml-1 text-[10px] font-semibold text-amber-600 align-middle">wysłano, czeka na odczytanie</span>` : ""}
-      ${replyAsSubthread}
-      <div class="prose prose-sm max-w-none mt-0.5">${renderMarkdown(entry.text)}</div>
+      ${replyAsSubthread}`;
+  const body = `<div class="prose prose-sm max-w-none mt-0.5">${renderMarkdown(entry.text)}</div>`;
+  // Thinking replies are previously-discarded pi "thinking" content, now
+  // surfaced but closed by default -- unlike the section/item <details
+  // data-collapse-id="..."> elements (open by default, state persisted via
+  // applyCollapse()/COLLAPSE_KEY), this one intentionally has no
+  // data-collapse-id: every render should start collapsed, not remember the
+  // user's last choice, since the point is to keep thinking out of the way
+  // until deliberately expanded.
+  const innerHtml = isThinking
+    ? `<details class="mt-0.5">
+        <summary class="cursor-pointer select-none text-slate-500 hover:text-slate-700 text-xs"><span class="collapse-chevron">▸</span> 💭 thinking</summary>
+        ${body}
+      </details>`
+    : body;
+  return `
+    <div class="mt-2 pl-3 border-l-2 ${accent} text-sm ${who === "claude" ? "bg-indigo-50 rounded-r p-2" : ""} ${isPending ? "opacity-70" : ""}">
+      ${header}
+      ${innerHtml}
     </div>`;
 }
 
@@ -2023,13 +2041,39 @@ function renderSectionsInto(container, sections) {
         try {
           const json = datumKey(d);
           if (json !== this.__json) {
+            // DEBUG: shared-note draft-loss diagnostic -- remove after bug is caught
+            if (d.id === SHARED_NOTE_SECTION_ID && sharedNoteEditMode) {
+              const ta = this.querySelector('textarea[name=text]');
+              const domVal = ta ? ta.value : '(no textarea)';
+              console.warn('[shared-note rebuild]', {
+                sharedNoteDraftText,
+                domValue: domVal,
+                draftMatchesDom: ta ? (domVal === sharedNoteDraftText) : false,
+                focused: ta ? (ta === document.activeElement) : false,
+                oldKey: this.__json,
+                newKey: json,
+              });
+            }
             const saved = captureFieldValues(this);
+            // DEBUG continued
+            if (d.id === SHARED_NOTE_SECTION_ID && sharedNoteEditMode) {
+              console.warn('[shared-note captured]', Object.fromEntries(saved));
+            }
             this.__json = json;
             this.innerHTML = sectionHtml(d);
             runScripts(this);
             renderMermaid(this);
             applyCollapse(this);
             restoreFieldValues(this, saved);
+            // DEBUG continued
+            if (d.id === SHARED_NOTE_SECTION_ID && sharedNoteEditMode) {
+              const ta2 = this.querySelector('textarea[name=text]');
+              console.warn('[shared-note after restore]', {
+                sharedNoteDraftText,
+                domValue: ta2 ? ta2.value : '(no textarea)',
+                focused: ta2 ? (ta2 === document.activeElement) : false,
+              });
+            }
           }
         } catch (err) {
           console.error("section render failed for", d.id, err);
@@ -2864,6 +2908,8 @@ setInterval(() => {
 }, TOC_CLOCK_MS);
 
 const DOC_SLUG = "{{DOC_SLUG}}";
+const SENSITIVE_MODE = "{{SENSITIVE_MODE}}" === "1";
+if (SENSITIVE_MODE) document.getElementById("sensitive-badge").classList.remove("hidden");
 
 async function poll() {
   try {
