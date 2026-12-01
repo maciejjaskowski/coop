@@ -1,14 +1,5 @@
 # Coop Hub HTTP API Reference
 
-This is the single source of truth for the interactive-doc hub's HTTP API,
-shared by every agent that reacts to comments on a living doc (Claude Code,
-the pi-rpc bridge, and any future reactor). It is agent-agnostic: it
-describes exact endpoint contracts only, not any one agent's own
-watch/dispatch/decision workflow. An agent-specific doc (root `SKILL.md` for
-Claude Code, `scripts/bridges/pi_skill_prompt.md` for pi) points here instead
-of duplicating this content — if you change a field name or an endpoint's
-behavior, change it here first.
-
 The hub serves every doc from one shared, long-lived process on one port,
 `localhost:7010`. All paths below are relative to `http://127.0.0.1:7010`.
 
@@ -147,7 +138,7 @@ Appends to `replies`, bumps `version`, and writes `state.json` itself —
 status-only call, as long as at least one status field is set.
 
 - `implementation_status` — a free string (e.g. `"in-progress"`). Presence
-  of the key, not its value, decides whether it's touched.
+  of the key, decides whether it's touched.
 - `awaiting_user_input` — `{"active": true, "note": "..."}`. Same
   presence-decides-touch rule. Can also be cleared by the browser directly
   via `POST /api/awaiting/clear {doc, section_id}` — no agent action needed

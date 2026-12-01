@@ -34,7 +34,7 @@ Safe to run every time — no-op if already up.
 
 ### 3. Add content
 
-Use `POST /api/section` / `POST /api/item` (see `agents/coop-api.md`) to add top-level sections and nested sub-threads. Section/item ids are the whole addressing scheme — let the endpoint slugify/dedupe, don't invent ids yourself. The browser's own "+ Start a new sub-thread" / "+ Add a new section" controls arrive to you as comment notifications carrying `new_item_title` / `new_section_title` (step 6) — react to those by calling the same two endpoints.
+Use `POST /api/section` / `POST /api/item` (see `agents/coop-api.md` for ids and payloads) to add top-level sections and nested sub-threads. The browser's own "+ Start a new sub-thread" / "+ Add a new section" controls arrive to you as comment notifications (step 6) — react to those by calling the same two endpoints.
 
 ### 4. Open it
 
