@@ -8,6 +8,8 @@ behavior per ADR 0040), but not on routes_comments.py or routes_actions.py.
 
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 
@@ -37,7 +39,16 @@ def list_docs(archived: str = "0", group: str | None = None):
     candidates.sort(key=storage._last_activity, reverse=True)
     docs = []
     for child in candidates:
-        state = storage._load_doc_state(child.name)
+        # ADR 0046: _load_doc_state now raises json.JSONDecodeError (rather
+        # than folding it into None) for a state.json that fails to parse --
+        # a real corruption signal now that writes are atomic, not a
+        # read-during-write race. This is the one place that still must
+        # tolerate it per-doc: one corrupt doc should be skipped from the
+        # listing, not take the whole /api/docs response down with it.
+        try:
+            state = storage._load_doc_state(child.name)
+        except json.JSONDecodeError:
+            continue
         if state is None:
             continue
         if bool(want_group) and state.group != want_group:

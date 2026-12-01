@@ -7,9 +7,11 @@ May depend on models.py only.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
+import tempfile
 import threading
 import unicodedata
 from datetime import datetime, timedelta, timezone
@@ -191,14 +193,28 @@ def _delete_shared_note_proposal(slug: str) -> None:
 
 
 def _load_doc_state(slug: str) -> DocState | None:
-    # Shared by every handler that needs a doc's state.json -- a missing
-    # file, invalid JSON, or JSON that doesn't match DocState's schema all
-    # come back as None rather than raising, so a malformed doc is skipped
+    # Shared by every handler that needs a doc's state.json. A missing file,
+    # or JSON that parses but doesn't match DocState's schema, come back as
+    # None rather than raising, so a malformed-but-present doc is skipped
     # (e.g. in the /api/docs listing) instead of taking the whole hub down.
+    #
+    # A json.JSONDecodeError is deliberately NOT folded into that same
+    # "not found" bucket (see ADR 0046): _write_doc_state writes via a
+    # temp-file-then-os.replace swap, so once a writer's os.replace has
+    # returned, every reader -- in this process or any other, lock or no
+    # lock -- sees either the complete old file or the complete new one,
+    # never a torn write-in-progress one. A JSONDecodeError here therefore
+    # means the file on disk is genuinely malformed, not that a read raced a
+    # write; that is a real error and is raised rather than silently
+    # mistaken for "this doc doesn't exist". The one caller that must keep
+    # listing every *other* doc even if one is corrupt
+    # (routes_docs.list_docs) catches JSONDecodeError itself, right at the
+    # loop that already documents that per-doc tolerance.
     try:
-        raw = json.loads(_state_file(slug).read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        raw_text = _state_file(slug).read_text(encoding="utf-8")
+    except (FileNotFoundError, OSError):
         return None
+    raw = json.loads(raw_text)
     try:
         return DocState.model_validate(raw)
     except ValidationError:
@@ -206,9 +222,30 @@ def _load_doc_state(slug: str) -> DocState | None:
 
 
 def _write_doc_state(slug: str, state: DocState) -> None:
-    _state_file(slug).write_text(
-        state.model_dump_json(indent=2, exclude_none=True), encoding="utf-8"
+    # Atomic write (ADR 0046): readers never take _write_lock (and a second
+    # process -- Claude Code's own direct file edits, ADR 0001 -- never
+    # takes it at all), so a plain write_text() here could let a concurrent
+    # read observe a half-written file. Writing the full content to a temp
+    # file in the *same* directory (so the final step stays on one
+    # filesystem) and then os.replace()-ing it into place makes the swap
+    # atomic: _state_file(slug) is always either the complete old content or
+    # the complete new content, never a torn one, no matter when a reader
+    # looks.
+    state_file = _state_file(slug)
+    payload = state.model_dump_json(indent=2, exclude_none=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=state_file.parent, prefix=f".{state_file.name}.", suffix=".tmp"
     )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, state_file)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_name)
+        raise
 
 
 def _shared_note_snapshot(slug: str) -> str | None:
