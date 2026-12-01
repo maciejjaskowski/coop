@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- interactive-doc template version: 45 (2026-11-30). Bump this whenever this file's
+<!-- interactive-doc template version: 46 (2026-12-01). Bump this whenever this file's
      behavior changes (new render function, new state.json field it understands, a fix
      like runScripts). A doc's own copy keeps whatever number it was copied at -- if a
      doc's copy reports a lower number than this file's current one, its copy is behind
@@ -514,7 +514,29 @@
      data-live-bound focus-check in captureFieldValues()/restoreFieldValues()
      is left in place unchanged as a secondary safety net (it still restores
      cursor position/selection across a rebuild while focused) -- it's just
-     no longer load-bearing for the actual text content. -->
+     no longer load-bearing for the actual text content.
+     v46 makes four fixes: (1) the shared-note textarea was missing
+     data-attachable="true" plus attachControlHtml()'s paperclip control that
+     every other textarea carries (see the big comment above attachControlHtml()) --
+     image paste/drop now works there too. (2) #new-section-control (the only
+     way to create a new section/note/shared note) used to live only inside
+     #toc-panel, which is `hidden xl:flex` -- below the xl breakpoint there was
+     no way at all to add anything. Pulled it into its own always-visible
+     #new-section-panel in the normal document flow instead, deliberately not
+     a #columns member so it gets no width-cycle toggle. (3) fixes the same
+     class of draft-loss risk v45 fixed for the shared note, but for actions:
+     datumKey() used to fold the doc-wide lastActions array (plus
+     openActionForm) into every single section/item's cache key, so creating,
+     editing, or promoting one action anywhere forced every other
+     section/item's cached DOM to rebuild at once. commentBlock() now renders
+     a bare `.actions-slot` placeholder instead of calling actionsHtml()
+     inline, kept out of datumKey() entirely; the new updateActionsSlots()
+     (called once per render() pass) is the only thing that touches it,
+     diffing each slot's own actionsHtml() output independently -- so an
+     action change still reaches every slot's button list (correct, since the
+     list really is shared doc-wide) without ever touching the surrounding
+     section/item's own cached comment thread or forms. (4) deletes
+     `lastVersion`, set on every poll() tick but never read anywhere. -->
 
 
 <meta charset="UTF-8">
@@ -536,7 +558,6 @@
   <nav id="toc" class="min-h-0 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-sm"></nav>
   <div id="toc-metrics" class="shrink-0 bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-xs"></div>
   <div id="toc-tasks" class="shrink-0 bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-xs"></div>
-  <div id="new-section-control" class="shrink-0 bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-xs flex flex-col gap-2"></div>
 </div>
 <div class="max-w-6xl mx-auto px-6 py-10">
   <header class="border-b border-slate-200 pb-6 mb-8">
@@ -547,6 +568,16 @@
     <p id="status" class="text-xs text-slate-400 mt-2">connecting…</p>
     <p id="doc-listeners" class="hidden text-xs text-slate-400 mt-1"></p>
   </header>
+  <!-- Always visible at every breakpoint (unlike #toc-panel, which is
+       `hidden xl:flex`) -- below the xl breakpoint #toc-panel disappears
+       entirely, and #new-section-control used to live only inside it, which
+       meant there was no way at all to create a new section/note/shared note
+       below xl. Pulled out into its own fixed-size block in the normal
+       document flow instead; deliberately not a #columns member, so it never
+       gets a width-cycle toggle or participates in column drag/drop. -->
+  <div id="new-section-panel" class="bg-white border border-slate-200 rounded-lg shadow-sm p-2 text-xs mb-4">
+    <div id="new-section-control" class="flex flex-col gap-2"></div>
+  </div>
   <div class="flex items-stretch gap-2">
     <button type="button" id="add-column-left" class="shrink-0 self-stretch w-6 text-slate-300 hover:text-indigo-600 border border-dashed border-slate-200 rounded" title="Add column on the left">+</button>
     <div class="flex-1 min-w-0 overflow-x-auto pb-2">
@@ -576,7 +607,6 @@
 // showing per section id, so changing one section's view never affects any other section's.
 
 const POLL_MS = 2500;
-let lastVersion = -1;
 let lastState = null;
 let activeTabs = {};
 
@@ -716,8 +746,13 @@ function commentBlock(target) {
     ...(target.replies || []).map(r => ({ ...r, who: "claude", accent: "border-indigo-400" })),
   ].sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
   const thread = entries.map(e => bubble(e, e.who, e.accent, target.id)).join("");
+  // v46: a bare placeholder, not an inline actionsHtml(target.id) call -- see
+  // updateActionsSlots()'s comment for why. Keeping it out of this big,
+  // datumKey()-cached template is what lets an action edit/promote/create
+  // happening on a *different* section no longer force this section's whole
+  // comment thread + forms to rebuild.
   return `
-    ${actionsHtml(target.id)}
+    <div class="actions-slot" data-target-id="${target.id}"></div>
     <form class="mt-4" onsubmit="return submitComment(event, '${target.id}')">
       <div class="flex gap-2">
         <textarea rows="2" class="flex-1 border border-slate-300 rounded px-3 py-2 text-sm" placeholder="Comment here…" required data-attachable="true" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.target.form.requestSubmit();}"></textarea>
@@ -758,6 +793,36 @@ function actionsHtml(targetId) {
       <button type="button" class="text-xs text-slate-400 hover:text-indigo-600" onclick="addNewAction('${targetId}')">+ new action</button>
     </div>
     ${formOpenHere ? actionFormHtml(targetId, openActionForm.action) : ""}`;
+}
+
+// v46: lastActions is doc-wide -- every section/item's commentBlock() shows
+// the *same* action buttons, there is no per-section/item subset of it. The
+// old approach folded JSON.stringify(lastActions) (plus openActionForm) into
+// every single target's datumKey(), so creating/editing/promoting one action
+// anywhere invalidated every other section/item's cached key at once and
+// forced a full innerHTML rebuild of all of them -- the same class of risk
+// (in-progress typing in an unrelated section's comment/reply box) as the
+// shared-note draft-loss bug fixed earlier, just triggered by actions instead
+// of shared-note polling. Fix: commentBlock() now renders a bare
+// `.actions-slot` placeholder (kept out of the big cached template
+// entirely -- see datumKey()), and this function is the only thing that ever
+// touches it, called once per render() pass for every slot in the doc. Each
+// slot does its own cheap "did my actionsHtml() output actually change"
+// check (mirroring the d3 join's __json cache, just scoped to this one slot
+// instead of the whole section) -- so an action change elsewhere updates
+// every slot's *button list* (correct, since the list really is shared) but
+// never touches the surrounding section/item's own cached DOM, and an open
+// action-form's untouched-by-typing output (see addNewAction()/editAction()
+// comments above) still skips the innerHTML replace, so typing in it is
+// never interrupted by an unrelated poll-driven render() call.
+function updateActionsSlots() {
+  document.querySelectorAll(".actions-slot").forEach(el => {
+    const html = actionsHtml(el.dataset.targetId);
+    if (el.__html !== html) {
+      el.__html = html;
+      el.innerHTML = html;
+    }
+  });
 }
 
 // HTML-escapes a string for safe embedding inside an attribute value or
@@ -1637,11 +1702,12 @@ function sharedNoteEditSectionHtml(s) {
       ${newProposalBannerHtml}
       ${proposalHtml}
       <form onsubmit="return submitSharedNote(event)">
-        <textarea name="text" data-live-bound="true" class="w-full border border-indigo-300 rounded px-3 py-2 text-sm bg-white min-h-[6rem]" placeholder="Pinned note for the agent…" oninput="autoGrowTextarea(this); sharedNoteDraftText = this.value;">${escapeHtml(sharedNoteDraftText)}</textarea>
+        <textarea name="text" data-live-bound="true" data-attachable="true" class="w-full border border-indigo-300 rounded px-3 py-2 text-sm bg-white min-h-[6rem]" placeholder="Pinned note for the agent…" oninput="autoGrowTextarea(this); sharedNoteDraftText = this.value;">${escapeHtml(sharedNoteDraftText)}</textarea>
         <div class="flex items-center gap-3 mt-2">
           <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">Save</button>
           <button type="button" class="text-sm text-slate-500" onclick="cancelEditSharedNote()">Cancel</button>
           <span class="text-xs text-indigo-400">${savedLabel}</span>
+          ${attachControlHtml()}
         </div>
       </form>
     </article>`;
@@ -1856,16 +1922,17 @@ function applyCollapse(container) {
 // render once and then never clear until something else changed the section
 // (or the page was manually reloaded).
 function datumKey(d) {
-  // The last segment is which (if any) action form is open for *this*
-  // target -- "__new__" for a blank addNewAction() form, an action id for
-  // editAction(), or "" if none. Only open/close changes this (see
-  // addNewAction()/editAction()/closeActionForm(), which all set
-  // openActionForm then call render()); typing inside an open form does not
-  // touch openActionForm (see updateActionPreview()), so this key -- and
-  // therefore the DOM the form lives in -- stays stable while the user types,
-  // the same way an ordinary poll() tick wouldn't otherwise wipe out
-  // in-progress input.
-  return JSON.stringify(d) + "|" + Array.from(unreadReplyIds).sort().join(",") + "|" + JSON.stringify(pendingComments) + "|" + JSON.stringify(pendingTags[d.id] || null) + "|" + JSON.stringify(lastActions) + "|" + (openActionForm && openActionForm.targetId === d.id ? (openActionForm.action ? openActionForm.action.id : "__new__") : "") + "|" + (d.__note && d.__note.id === openNoteEditId ? "__note_edit__" : "") + "|" + (d.id === SHARED_NOTE_SECTION_ID ? JSON.stringify(lastState && lastState.shared_note) + "|" + (sharedNoteEditMode ? "__edit__" : "") + "|" + JSON.stringify(lastState && lastState.pending_shared_note_proposal) + "|" + sharedNoteProposalViewMode + "|" + sharedNoteDismissedProposalTs + "|" + sharedNoteDraftProposalTs : "");
+  // v46: no longer folds in lastActions/openActionForm -- commentBlock() only
+  // renders a bare `.actions-slot` placeholder now (see updateActionsSlots()),
+  // so neither actually affects this template's output anymore. Previously
+  // both were included here (openActionForm gated to "is a form open for
+  // *this* target", same as the comment that used to sit here described),
+  // but lastActions was folded in unqualified -- it's a single doc-wide list,
+  // not scoped to any one target, so that forced *every* section/item's key
+  // to change (and its whole cached DOM to rebuild) whenever an action was
+  // created/edited/promoted anywhere in the doc, not just the one target the
+  // change actually came from.
+  return JSON.stringify(d) + "|" + Array.from(unreadReplyIds).sort().join(",") + "|" + JSON.stringify(pendingComments) + "|" + JSON.stringify(pendingTags[d.id] || null) + "|" + (d.__note && d.__note.id === openNoteEditId ? "__note_edit__" : "") + "|" + (d.id === SHARED_NOTE_SECTION_ID ? JSON.stringify(lastState && lastState.shared_note) + "|" + (sharedNoteEditMode ? "__edit__" : "") + "|" + JSON.stringify(lastState && lastState.pending_shared_note_proposal) + "|" + sharedNoteProposalViewMode + "|" + sharedNoteDismissedProposalTs + "|" + sharedNoteDraftProposalTs : "");
 }
 
 // Visits every commentable target in the doc -- a plain section, each pane of
@@ -2378,6 +2445,12 @@ function render(state) {
     renderSectionsInto(colEl.querySelector(".column-sections"), groups[colId]);
   });
   renderToc(state, groups);
+  // v46: see updateActionsSlots()'s own comment -- runs every render() pass
+  // so a lastActions change (or an addNewAction()/editAction()/
+  // closeActionForm() open/close, which all call render(lastState)) reaches
+  // every section/item's action buttons without going through datumKey() at
+  // all.
+  updateActionsSlots();
 }
 
 // Every commentable target nested under top-level section `s` -- itself (or
@@ -2874,7 +2947,6 @@ async function poll() {
     const state = await res.json();
     unreadReplyIds = new Set(state._unread_reply_ids || []);
     lastState = state;
-    lastVersion = state.version;
     // v42: a fresh (not-already-auto-opened, not-just-dismissed) shared-note
     // proposal auto-enters the edit form, same as clicking "Edit" by hand.
     // Gating on sharedNoteAutoOpenedProposalTs (rather than just "is a
