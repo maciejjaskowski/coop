@@ -102,6 +102,17 @@ The owner lands on a single hub page that lists every ongoing thread. Each threa
 The list is sorted so that whatever was touched most recently — by either side — appears at the top. The page keeps itself up to date on its own, without needing a
 manual refresh.
 
+Clicking a thread opens it in a pane on the right side of the same page,
+instead of navigating away from the list — the owner keeps the full thread
+list visible on the left while reading or replying to one thread on the
+right, and can switch to a different thread without losing their place in
+the list. The thread list can be collapsed out of the way with a toggle when
+the owner wants the open thread to use the full width, and expanded again
+later. Which thread is open is reflected in the page's own address, so a
+direct link or a browser refresh returns to the same thread; scrolling
+position within an open thread is remembered per thread as well, so
+returning to one doesn't dump the owner back at the top.
+
 From this page the owner can start a brand new thread by giving it a
 title (and, optionally, placing it into a group).
 
@@ -116,6 +127,21 @@ blank, or in response to a specific comment — when started that way, it
 carries a visible backlink badge signalling that origin. Otherwise a
 subthread behaves like any conversation.
 
+A section can also be split into tabs — mutually exclusive views such as
+Design / Implementation / Review — for a topic the owner keeps revisiting
+past its initial draft. Only one tab is shown at a time, switching tabs on
+one section never affects any other section, and the choice of which tab is
+showing is remembered per section.
+
+The owner can also freely arrange sections into side-by-side columns on the
+page — for example to separate "in progress" work from "done" work, or to
+group sections by theme. Sections can be dragged between columns or
+reordered within one, columns can be added, renamed, resized, collapsed to a
+narrow strip, or removed, and this arrangement is remembered the next time
+the owner opens the thread. This arrangement is purely a personal way of
+viewing the thread; it doesn't change the thread's actual content and isn't
+seen by the agent.
+
 ### 4.2.2 Commenting process
 
 The human writes a
@@ -128,7 +154,8 @@ The agent, in turn, reacts to the comment:
 * or otherwise rearranges the doc as instructed
 
 Comments and replies appear together in one running conversation per
-section, in the order they happened.
+section, newest first, with the box for writing a new comment sitting right
+above that conversation next to the latest message.
 
 The human can add a new section directly from the page itself, by
 using a simple "add" control, giving it a title, and letting the agent pick
@@ -172,6 +199,12 @@ finished even while still under discussion.
 Where relevant, a section can also show a small block of supporting
 information about who is doing the work, what the task is, how it was
 verified, and a short report of the outcome.
+
+An agent can also flag a specific section or item as waiting on the owner's
+input, with an optional short note about what it's waiting for. This shows
+up as a distinct marker in the thread's table of contents until the owner
+explicitly clears it — it does not clear itself just by the owner reading
+the thread, since reading something is not the same as having answered it.
 
 ### 4.2.6 Labeling conversations with tags
 
@@ -261,6 +294,14 @@ or "this doc is about last year's numbers, not this year's" — something
 that should shape every response in the doc, not just the one it was
 mentioned in.
 
+An agent can also propose a rewrite of the shared note itself, rather than
+only reading it. When a proposal is waiting, the owner sees it highlighted
+the next time they open the note to edit it, with a line-by-line comparison
+against the current text (or, if preferred, a plain preview of the proposed
+text instead). The owner can accept it as-is, edit it further before saving,
+or dismiss it; nothing changes until the owner actually saves, and a
+dismissed proposal does not keep reappearing.
+
 ### 4.2.14 Pasting a screenshot into what you're writing
 
 Anywhere the owner is writing something — a comment, a reply, a section, a
@@ -276,6 +317,30 @@ way to look at one: once a comment or note mentions an image, the agent can
 simply look at the referenced file the same way it looks at any other file
 it is given, without a separate step for "this one happens to be an image."
 
+### 4.2.15 Finding your way around a long thread
+
+A thread's own page shows a small table of contents, grouped the same way
+the owner has arranged their columns, listing every section with how long
+ago it last got a reply, a dot marking anything unread or waiting on the
+owner's input, and any tags/work-status it carries. Clicking an entry jumps
+straight to that section, opening it first if the owner had collapsed it.
+
+### 4.2.16 Seeing how an agent is doing on this thread
+
+The thread's page also shows a small panel of live activity for each agent
+working on it: how quickly it acknowledges and finishes responding to a
+comment, roughly how much it has been "thinking" (token usage), and a
+recent trend of its token activity. This gives the owner a sense of how
+busy or how responsive an agent currently is on this particular thread,
+without having to ask.
+
+### 4.2.17 A running list of tasks
+
+A thread can carry its own short list of tasks, each with a status (new, in
+progress, review, done). The owner sees a running count by status and can
+mark a task done with a single click; tasks can also originate from outside
+the thread itself.
+
 ### 4.3 Agents Perspective
 
 An agent can register itself as watching a doc (or a whole group),
@@ -287,7 +352,9 @@ The owner can see,
 on the home page, exactly which agents are currently watching each
 doc, and can remove any one of them with a single click — at which
 point that agent stops reacting to that thread and leaves a short note saying
-it has stopped.
+it has stopped. The thread's own page also shows this same list of watching
+agents, so the owner doesn't have to go back to the home page just to check
+who's listening — though removing one is only possible from the home page.
 
 
 ### 4.3.2 Onboarding a new agent
