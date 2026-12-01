@@ -78,6 +78,12 @@ class ReplyEntry(BaseModel):
     id: str | None = None
     text: str
     ts: str | None = None
+    # `None` (the default): an ordinary reply, unchanged from before this
+    # field existed. `"thinking"`: a reply the hub UI should render
+    # collapsed-by-default but user-expandable (see adr/0047). Explicit per
+    # repo convention rather than relying on this class's own
+    # `extra="allow"` escape hatch.
+    kind: str | None = None
 
 
 # The other ADR-0014 legacy shape: a doc from an even older template storing
@@ -475,6 +481,11 @@ class PostReplyRequest(BaseModel):
     `text` may be empty/omitted as long as at least one of
     `implementation_status`/`awaiting_user_input` is present (a status-only
     call with no reply appended) -- see routes_comments.py's `post_reply`.
+
+    `kind` (adr/0047) is a plain optional passthrough string, not
+    presence-sensitive like `implementation_status`/`awaiting_user_input`:
+    there is no "clear kind" use case, only set-or-not-set. Omitted or
+    `None` means an ordinary reply, same as before this field existed.
     """
 
     doc: str | None = None
@@ -483,6 +494,7 @@ class PostReplyRequest(BaseModel):
     agent_id: str | None = None
     implementation_status: str | None = None
     awaiting_user_input: "AwaitingUserInput | None" = None
+    kind: str | None = None
 
 
 class PutSharedNoteRequest(BaseModel):

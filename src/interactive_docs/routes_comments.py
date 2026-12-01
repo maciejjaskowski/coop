@@ -171,6 +171,7 @@ def post_reply(body: PostReplyRequest):
                 id=uuid.uuid4().hex,
                 text=text,
                 ts=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                kind=body.kind,
             )
             target.replies.append(reply)
             reply_id = reply.id
