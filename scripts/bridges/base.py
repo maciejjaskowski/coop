@@ -10,6 +10,7 @@ interface, not extending any registry/plugin-loading machinery here.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 
 
 class BridgeCrashed(Exception):
@@ -19,15 +20,29 @@ class BridgeCrashed(Exception):
     bridge implementation never silently restarts its own session."""
 
 
+@dataclass
+class BridgeReply:
+    """The result of one `Bridge.send()` call (adr/0047): `thinking`, the
+    model's own "thinking"/reasoning content for this turn, kept separate
+    from `text`, its final answer, so a caller can post them as two distinct
+    hub replies (see `daemon.py`'s `_handle_line`). `thinking` is often
+    empty -- not every turn produces any, and an implementation with no
+    concept of thinking content at all always leaves it empty."""
+
+    thinking: str
+    text: str
+
+
 class Bridge(ABC):
     @abstractmethod
-    def send(self, doc: str, text: str, section_id: str) -> str:
+    def send(self, doc: str, text: str, section_id: str) -> BridgeReply:
         """Feed `text` verbatim into `doc`'s own session -- starting one
         lazily on first use for that doc -- and return that session's
-        reply, verbatim. Raises `BridgeCrashed` if the session's underlying
-        process has died. `section_id` identifies which section the comment
-        belongs to, for an implementation that needs to tell the underlying
-        tool that (see `pi_rpc.py`'s own use of it)."""
+        reply as a `BridgeReply` (thinking content, if any, plus the final
+        answer), both verbatim. Raises `BridgeCrashed` if the session's
+        underlying process has died. `section_id` identifies which section
+        the comment belongs to, for an implementation that needs to tell
+        the underlying tool that (see `pi_rpc.py`'s own use of it)."""
 
     @abstractmethod
     def restart(self, doc: str) -> None:

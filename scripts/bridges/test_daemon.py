@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) 
 from interactive_docs import storage  # noqa: E402
 from interactive_docs.app import app  # noqa: E402
 
-from bridges.base import Bridge, BridgeCrashed  # noqa: E402
+from bridges.base import Bridge, BridgeCrashed, BridgeReply  # noqa: E402
 from bridges.daemon import PiBridgeDaemon  # noqa: E402
 from bridges.hub_client import HubClient  # noqa: E402
 
@@ -72,6 +72,9 @@ class FakeBridge(Bridge):
         self.sent: list[tuple[str, str, str]] = []
         self.crash_next: set[str] = set()
         self._paused: set[str] = set()
+        # doc -> thinking text to return on that doc's next send(), consumed
+        # once (same one-shot shape as crash_next).
+        self.thinking_next: dict[str, str] = {}
 
     def send(self, doc, text, section_id):
         if doc in self.crash_next:
@@ -79,7 +82,8 @@ class FakeBridge(Bridge):
             self._paused.add(doc)
             raise BridgeCrashed("boom")
         self.sent.append((doc, text, section_id))
-        return f"reply:{text}"
+        thinking = self.thinking_next.pop(doc, "")
+        return BridgeReply(thinking=thinking, text=f"reply:{text}")
 
     def restart(self, doc):
         self._paused.discard(doc)
@@ -157,6 +161,45 @@ def test_comment_is_landed_and_reply_posted_verbatim(client, doc, make_daemon):
     assert bridge.sent == [(doc, "hello pi", "general")]  # fed verbatim, no interpretation
     general = _section(client, doc, "general")
     assert any(c["text"] == "hello pi" for c in general["comments"])  # landed, ADR 0035
+
+
+def test_thinking_reply_is_posted_before_the_final_reply(client, doc, make_daemon):
+    # adr/0047: a non-empty thinking text becomes its own, separate
+    # kind="thinking" reply, posted before the ordinary final reply.
+    bridge = FakeBridge()
+    bridge.thinking_next[doc] = "pondering..."
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_comment(client, doc, "general", "hello pi")
+
+    _wait_until(
+        lambda: any(
+            r["text"] == "reply:hello pi" for r in _section(client, doc, "general")["replies"]
+        )
+    )
+    replies = _section(client, doc, "general")["replies"]
+    kinds_and_texts = [(r.get("kind"), r["text"]) for r in replies]
+    assert kinds_and_texts == [("thinking", "pondering..."), (None, "reply:hello pi")]
+
+
+def test_no_extra_reply_posted_when_there_is_no_thinking_content(client, doc, make_daemon):
+    # Today's single-reply behavior, preserved exactly: no thinking text
+    # means no "thinking" reply is posted at all, not even an empty one.
+    bridge = FakeBridge()
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_comment(client, doc, "general", "hello pi")
+
+    _wait_until(
+        lambda: any(
+            r["text"] == "reply:hello pi" for r in _section(client, doc, "general")["replies"]
+        )
+    )
+    replies = _section(client, doc, "general")["replies"]
+    assert len(replies) == 1
+    assert replies[0].get("kind") is None
 
 
 def test_crash_lands_the_comment_but_pauses_and_flags_the_doc(client, doc, make_daemon):
@@ -533,7 +576,7 @@ class _SlowForOneDocBridge(Bridge):
         if doc == self._slow_doc:
             time.sleep(self._delay)
             self.slow_send_returned.set()
-        return f"reply:{text}"
+        return BridgeReply(thinking="", text=f"reply:{text}")
 
     def restart(self, doc):
         self._paused.discard(doc)

@@ -49,6 +49,35 @@ ECHO_PI = textwrap.dedent("""\
         sys.stdout.flush()
     """)
 
+THINKING_THEN_TEXT_PI = textwrap.dedent("""\
+    import sys, json
+    for line in sys.stdin:
+        req = json.loads(line)
+        rid = req["id"]
+        sys.stdout.write(json.dumps({
+            "id": rid, "type": "response", "command": "prompt",
+            "success": True, "data": {"disposition": "started"},
+        }) + "\\n")
+        sys.stdout.flush()
+        for delta in ("thinking: ", "let me see..."):
+            sys.stdout.write(json.dumps({
+                "type": "message_update",
+                "assistantMessageEvent": {
+                    "type": "thinking_delta", "contentIndex": 0, "delta": delta,
+                },
+            }) + "\\n")
+        for delta in ("answer: ", req["message"]):
+            sys.stdout.write(json.dumps({
+                "type": "message_update",
+                "assistantMessageEvent": {
+                    "type": "text_delta", "contentIndex": 0, "delta": delta,
+                },
+            }) + "\\n")
+        sys.stdout.write(json.dumps({"type": "agent_end", "messages": [], "willRetry": False}) + "\\n")
+        sys.stdout.write(json.dumps({"type": "agent_settled", "aborted": False}) + "\\n")
+        sys.stdout.flush()
+    """)
+
 NO_MODEL_PI = textwrap.dedent("""\
     import sys, json
     for line in sys.stdin:
@@ -87,7 +116,9 @@ def test_send_roundtrip(tmp_path):
         # ECHO_PI echoes back the exact `message` field it received, which
         # includes the section_id prefix -- proving the roundtrip carries
         # whatever text this bridge actually sends, prefix and all.
-        assert bridge.send("doc-a", "hello", "sec-1") == "echo:<section_id>sec-1</section_id>\nhello"
+        reply = bridge.send("doc-a", "hello", "sec-1")
+        assert reply.text == "echo:<section_id>sec-1</section_id>\nhello"
+        assert reply.thinking == ""
     finally:
         bridge.restart("doc-a")
 
@@ -99,7 +130,22 @@ def test_section_id_is_prefixed_into_the_outgoing_message(tmp_path):
     bridge = _fake_pi(tmp_path, "echo_pi.py", ECHO_PI)
     try:
         reply = bridge.send("doc-a", "please fix this", "intro")
-        assert reply == "echo:<section_id>intro</section_id>\nplease fix this"
+        assert reply.text == "echo:<section_id>intro</section_id>\nplease fix this"
+    finally:
+        bridge.restart("doc-a")
+
+
+def test_thinking_delta_accumulated_separately_from_text_delta(tmp_path):
+    # adr/0047: thinking_delta chunks build a separate `thinking` string,
+    # never mixed into the final-answer `text` string, even though each
+    # type's own same-type chunks are flattened together regardless of
+    # contentIndex (same simplifying assumption as the pre-existing
+    # text_delta accumulation).
+    bridge = _fake_pi(tmp_path, "thinking_pi.py", THINKING_THEN_TEXT_PI)
+    try:
+        reply = bridge.send("doc-a", "hello", "sec-1")
+        assert reply.thinking == "thinking: let me see..."
+        assert reply.text == "answer: <section_id>sec-1</section_id>\nhello"
     finally:
         bridge.restart("doc-a")
 
@@ -135,7 +181,8 @@ def test_success_false_response_is_a_reply_not_a_crash(tmp_path):
     bridge = _fake_pi(tmp_path, "no_model_pi.py", NO_MODEL_PI)
     try:
         reply = bridge.send("doc-g", "hello", "sec-1")
-        assert reply == "pi error: No API key found for the selected model."
+        assert reply.text == "pi error: No API key found for the selected model."
+        assert reply.thinking == ""
         assert not bridge.is_paused("doc-g")
     finally:
         bridge.restart("doc-g")

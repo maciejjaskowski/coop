@@ -389,14 +389,21 @@ class PiBridgeDaemon:
             return True
 
         try:
-            reply_text = self._bridge.send(doc, text, section_id)
+            reply = self._bridge.send(doc, text, section_id)
         except BridgeCrashed as e:
             doc_state.paused = True
             logger.error("doc %s: pi process crashed: %s", doc, e)
             self._hub.reply(doc, section_id, CRASH_REPLY, self._agent_id)
             return True
 
-        self._hub.reply(doc, section_id, reply_text, self._agent_id)
+        # The thinking reply (adr/0047), when present, is posted before the
+        # final reply -- it reflects a step that happened earlier in the
+        # model's own turn -- and only ever exists as an extra reply; a
+        # bridge/turn with no thinking content posts exactly the one final
+        # reply, same as before this field existed.
+        if reply.thinking:
+            self._hub.reply(doc, section_id, reply.thinking, self._agent_id, kind="thinking")
+        self._hub.reply(doc, section_id, reply.text, self._agent_id)
         return True
 
     def stop_all(self, timeout: float | None = 2.0) -> None:

@@ -76,9 +76,24 @@ class HubClient:
         )
         resp.raise_for_status()
 
-    def reply(self, doc: str, section_id: str, text: str, agent_id: str) -> None:
-        resp = self._http.post(
-            "/api/reply",
-            json={"doc": doc, "section_id": section_id, "text": text, "agent_id": agent_id},
-        )
+    def reply(
+        self,
+        doc: str,
+        section_id: str,
+        text: str,
+        agent_id: str,
+        kind: str | None = None,
+    ) -> None:
+        # `kind` (adr/0047): omitted from the request body entirely when
+        # `None`, not sent as a `null`-valued key -- keeps the body
+        # byte-identical to a pre-0047 caller's for an ordinary reply.
+        body: dict[str, Any] = {
+            "doc": doc,
+            "section_id": section_id,
+            "text": text,
+            "agent_id": agent_id,
+        }
+        if kind is not None:
+            body["kind"] = kind
+        resp = self._http.post("/api/reply", json=body)
         resp.raise_for_status()

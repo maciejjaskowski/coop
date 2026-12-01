@@ -174,6 +174,33 @@ def test_reply_with_empty_text_but_status_field_is_a_status_only_call(client, do
     assert reloaded.sections[0].replies == []
 
 
+# ADR 0047: the `kind` field, round-tripping through POST /api/reply.
+
+
+def test_reply_with_kind_thinking_is_stored_on_the_reply_entry(client, doc, data_dir):
+    response = client.post(
+        "/api/reply",
+        json={"doc": doc, "section_id": "general", "text": "pondering...", "kind": "thinking"},
+    )
+    assert response.status_code == 200
+
+    reloaded = _load_doc_state(doc)
+    replies = reloaded.sections[0].replies
+    assert len(replies) == 1
+    assert replies[0].text == "pondering..."
+    assert replies[0].kind == "thinking"
+
+
+def test_reply_without_kind_leaves_it_none(client, doc, data_dir):
+    response = client.post(
+        "/api/reply", json={"doc": doc, "section_id": "general", "text": "Looks good."}
+    )
+    assert response.status_code == 200
+
+    reloaded = _load_doc_state(doc)
+    assert reloaded.sections[0].replies[0].kind is None
+
+
 def test_reply_with_no_text_and_no_status_keys_returns_400(client, doc, data_dir):
     response = client.post("/api/reply", json={"doc": doc, "section_id": "general", "text": ""})
     assert response.status_code == 400

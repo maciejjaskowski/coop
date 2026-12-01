@@ -31,11 +31,17 @@ Incoming, in order:
 2. If a run started (not "handled"), a stream of session-event records
    follows with no `id`: `message_update` events whose
    `assistantMessageEvent.type == "text_delta"` are accumulated (by
-   `.delta`) until an `agent_settled` event arrives, which is the signal
-   that Pi has no more automatic work queued for this run (`agent_end`
-   fires earlier but can still be followed by retries/compaction/follow-up
-   work, so it is not the completion signal). The accumulated text becomes
-   the reply.
+   `.delta`) into the reply's final-answer text, and ones whose type is
+   `"thinking_delta"` (verified against the installed
+   `@earendil-works/pi-ai` package's own `dist/types.d.ts`
+   `AssistantMessageEvent` union -- a real, distinct event type alongside
+   `text_delta`, not a guess) are accumulated separately into the reply's
+   thinking text (adr/0047) -- both kept until an `agent_settled` event
+   arrives, which is the signal that Pi has no more automatic work queued
+   for this run (`agent_end` fires earlier but can still be followed by
+   retries/compaction/follow-up work, so it is not the completion signal).
+   The two accumulated strings become the reply's `thinking` and `text`
+   (see `bridges.base.BridgeReply`).
 
 A dead/crashed subprocess (exited, a closed stdout before a record was
 read, or an unparseable stdout line) marks that doc's session paused and
@@ -72,7 +78,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from bridges.base import Bridge, BridgeCrashed
+from bridges.base import Bridge, BridgeCrashed, BridgeReply
 
 # The literal token pi_skill_prompt.md uses to mark where the bridge's own
 # configured hub_url belongs -- substituted below before the text is ever
@@ -149,7 +155,7 @@ class PiRpcBridge(Bridge):
         self._sessions[doc] = session
         return session
 
-    def send(self, doc: str, text: str, section_id: str) -> str:
+    def send(self, doc: str, text: str, section_id: str) -> BridgeReply:
         with self._lock:
             session = self._sessions.get(doc)
             if session is None:
@@ -169,7 +175,7 @@ class PiRpcBridge(Bridge):
                 session.paused = True
                 raise
 
-    def _send_locked(self, doc: str, session: _Session, text: str) -> str:
+    def _send_locked(self, doc: str, session: _Session, text: str) -> BridgeReply:
         stdin = session.process.stdin
         stdout = session.process.stdout
         assert stdin is not None and stdout is not None
@@ -191,27 +197,39 @@ class PiRpcBridge(Bridge):
 
         if not response.get("success", False):
             error = response.get("error", "unknown error")
-            return f"pi error: {error}"
+            return BridgeReply(thinking="", text=f"pi error: {error}")
 
         disposition = (response.get("data") or {}).get("disposition")
         if disposition == "handled":
             # No run started for this prompt (e.g. an extension command
             # consumed it directly) -- nothing further to wait for.
-            return ""
+            return BridgeReply(thinking="", text="")
 
         return self._collect_reply(doc, session, stdout)
 
-    def _collect_reply(self, doc: str, session: _Session, stdout: Any) -> str:
-        chunks: list[str] = []
+    def _collect_reply(self, doc: str, session: _Session, stdout: Any) -> BridgeReply:
+        # Two separate flat-list accumulators, one per assistantMessageEvent
+        # type, each just concatenated in arrival order regardless of
+        # contentIndex -- the same simplifying assumption the pre-existing
+        # text_delta accumulation already made (contentIndex is not used to
+        # bucket/interleave multiple concurrent blocks of the same type).
+        # Thinking and text chunks never share a list, so the two kinds of
+        # content can never bleed into each other even though each one's own
+        # same-type chunks are flattened together.
+        thinking_chunks: list[str] = []
+        text_chunks: list[str] = []
         while True:
             event = self._read_record(doc, session, stdout)
             event_type = event.get("type")
             if event_type == "message_update":
                 assistant_event = event.get("assistantMessageEvent") or {}
-                if assistant_event.get("type") == "text_delta":
-                    chunks.append(str(assistant_event.get("delta", "")))
+                assistant_event_type = assistant_event.get("type")
+                if assistant_event_type == "text_delta":
+                    text_chunks.append(str(assistant_event.get("delta", "")))
+                elif assistant_event_type == "thinking_delta":
+                    thinking_chunks.append(str(assistant_event.get("delta", "")))
             elif event_type == "agent_settled":
-                return "".join(chunks)
+                return BridgeReply(thinking="".join(thinking_chunks), text="".join(text_chunks))
             # Every other event type (agent_end, turn_start, turn_end,
             # tool-execution events, bash_execution_update, ...) is activity
             # this bridge has no opinion on; keep reading until agent_settled.
