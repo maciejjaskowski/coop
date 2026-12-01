@@ -7,7 +7,7 @@ description: Build an HTML document (d3.js) where the user can leave a comment o
 
 A document where commenting on a section is itself the way the user drives Claude Code's next edit. The comment reaches Claude Code through a file Claude is watching; everything else — posting replies, landing comments, creating sections/items, setting tags, archiving, tasks, notes, attachments — goes through the hub's HTTP API, not direct file edits.
 
-Every doc this skill creates is a page in one shared, long-lived **hub**. The hub serves every doc on the same port, `localhost:7010`.
+Every doc this skill creates is a page in one shared, long-lived **hub**. The hub serves every doc on the same port, `localhost:7010` — the same-machine default assumed throughout this file and `agents/coop-api.md`, since Claude Code reads both straight off disk rather than over HTTP.
 
 **Exact endpoint payloads, field names, and the direct-`state.json`-edit mechanics for the cases no endpoint covers all live in `agents/coop-api.md` — read it alongside this file rather than guessing a field name.** This file covers only what's specific to Claude Code's own workflow: when to build a doc at all, and the decision logic for watching and reacting to comments.
 

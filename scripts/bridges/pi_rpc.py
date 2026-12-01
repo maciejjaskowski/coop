@@ -36,13 +36,24 @@ only an explicit `restart()` call does. A clean `success: false` response
 from Pi itself (e.g. "no model configured") is distinct from this: it is
 surfaced as an ordinary reply, not a crash.
 
-`skill_prompt_path`, when given, is appended to every spawned subprocess's
-argv as `--append-system-prompt <path>` -- the mechanism `scripts/bridges/
+`skill_prompt_path`, when given, has its content read once at construction
+time and appended to every spawned subprocess's argv as
+`--append-system-prompt <text>` -- the mechanism `scripts/bridges/
 pi_skill_prompt.md` rides on to tell Pi about the hub's HTTP API (see
-`agents/coop-api.md`) without this project maintaining an MCP server. Unlike
-`pi_command`, a bad path here is checked eagerly at construction time, not
-lazily on first `send()`: it's a bridge-level misconfiguration that would be
-identical for every doc, not a per-doc runtime failure.
+`agents/coop-api.md`, served dynamically at `GET /api/agents.md`) without
+this project maintaining an MCP server. Unlike `pi_command`, a bad path here
+is checked eagerly at construction time, not lazily on first `send()`: it's
+a bridge-level misconfiguration that would be identical for every doc, not a
+per-doc runtime failure.
+
+The file's content is passed as literal text, not the path itself, because
+it contains the `{HUB_URL}` placeholder (see `pi_skill_prompt.md`): `hub_url`
+is substituted in before the text ever reaches Pi's argv, so the hub address
+Pi is told to fetch `/api/agents.md` from is always this bridge's own
+configured `hub_url` (ADR 0044's `BridgeConfig.hub_url`/
+`PI_BRIDGE_HUB_URL`), not a hardcoded `localhost` that would be wrong if the
+bridge and the `pi` subprocess ever ran in different network
+namespaces/containers.
 """
 from __future__ import annotations
 
@@ -54,6 +65,13 @@ from pathlib import Path
 from typing import Any
 
 from bridges.base import Bridge, BridgeCrashed
+
+# The literal token pi_skill_prompt.md uses to mark where the bridge's own
+# configured hub_url belongs -- substituted below before the text is ever
+# handed to Pi's --append-system-prompt argv. Kept greppable/exported so a
+# future prompt file (or a test) can reference the same constant instead of
+# re-typing the braces.
+HUB_URL_PLACEHOLDER = "{HUB_URL}"
 
 
 @dataclass
@@ -74,6 +92,7 @@ class PiRpcBridge(Bridge):
         pi_command: str = "pi",
         extra_args: tuple[str, ...] = ("--mode", "rpc", "--no-session"),
         skill_prompt_path: Path | None = None,
+        hub_url: str = "http://127.0.0.1:7010",
     ):
         self._argv = [pi_command, *extra_args]
         if skill_prompt_path is not None:
@@ -87,7 +106,13 @@ class PiRpcBridge(Bridge):
                 raise ValueError(
                     f"pi skill prompt file not found: {skill_prompt_path!r}"
                 )
-            self._argv += ["--append-system-prompt", str(skill_prompt_path)]
+            # Passed as substituted text, not the path itself: pi's
+            # --append-system-prompt accepts either, and the file's
+            # HUB_URL_PLACEHOLDER must become this bridge's actual hub_url
+            # before Pi ever reads it (see module docstring).
+            skill_prompt_text = skill_prompt_path.read_text(encoding="utf-8")
+            skill_prompt_text = skill_prompt_text.replace(HUB_URL_PLACEHOLDER, hub_url)
+            self._argv += ["--append-system-prompt", skill_prompt_text]
         self._sessions: dict[str, _Session] = {}
         self._lock = threading.Lock()
 

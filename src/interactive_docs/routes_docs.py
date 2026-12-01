@@ -1,5 +1,5 @@
 """/api/docs (list/create), /api/docs/archive, /api/state, /api/metrics,
-/api/instructions, and the static-page routes (ADR 0025).
+/api/instructions, /api/agents.md, and the static-page routes (ADR 0025).
 
 May depend on models.py, storage.py, groups.py, and attachments.py (needed
 only for IMAGE_EXTENSIONS, to decide the catch-all's Content-Disposition
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 
 from interactive_docs import attachments, groups, storage
@@ -83,6 +83,29 @@ def get_instructions():
     return PlainTextResponse(
         skill_file.read_text(encoding="utf-8"), media_type="text/markdown; charset=utf-8"
     )
+
+
+@router.get("/api/agents.md")
+def get_agents_md(request: Request):
+    # agents/coop-api.md hardcodes `localhost:7010` / `http://127.0.0.1:7010`
+    # as its on-disk default (same-machine Claude Code reading it straight
+    # off disk has no request to derive an address from). A remote/sandboxed
+    # agent fetching this route instead -- e.g. the pi-rpc bridge's `pi`
+    # subprocess, which may run in a different network namespace/container
+    # and reach the hub through PI_BRIDGE_HUB_URL rather than localhost --
+    # needs the address that actually worked for *this* request, not the
+    # doc's hardcoded default. Proxied fresh from disk on every request
+    # (never cached/copied into this file), same live-proxy pattern as
+    # GET /api/instructions above, with the literal addresses substituted
+    # for the incoming request's own base URL.
+    coop_api_file = storage.CODE_DIR / "agents" / "coop-api.md"
+    if not coop_api_file.exists():
+        return JSONResponse(status_code=404, content={"error": "agents/coop-api.md not found"})
+    base_url = str(request.base_url).rstrip("/")
+    host_port = base_url.split("://", 1)[-1]
+    content = coop_api_file.read_text(encoding="utf-8")
+    content = content.replace("http://127.0.0.1:7010", base_url).replace("localhost:7010", host_port)
+    return PlainTextResponse(content, media_type="text/markdown; charset=utf-8")
 
 
 @router.get("/archive")

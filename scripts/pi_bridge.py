@@ -41,6 +41,7 @@ def main() -> None:
     bridge = PiRpcBridge(
         pi_command=config.pi_command,
         skill_prompt_path=config.pi_skill_prompt_path,
+        hub_url=config.hub_url,
     )
     daemon = PiBridgeDaemon(hub, bridge, agent_id=config.agent_id)
 

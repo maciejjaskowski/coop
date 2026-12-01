@@ -2,6 +2,12 @@
 
 The hub serves every doc from one shared, long-lived process on one port,
 `localhost:7010`. All paths below are relative to `http://127.0.0.1:7010`.
+This is the same-machine default for an agent (like Claude Code) reading
+this file straight off disk; an agent reached over the network or in a
+different sandbox/container (e.g. the pi-rpc bridge's `pi` subprocess)
+should instead `GET /api/agents.md` from its own configured hub URL, which
+serves this same file with the addresses above substituted for whichever
+host/port actually answered that request.
 
 ## Creating a doc
 

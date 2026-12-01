@@ -20,7 +20,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # scripts/
 
 from bridges.base import BridgeCrashed  # noqa: E402
-from bridges.pi_rpc import PiRpcBridge  # noqa: E402
+from bridges.pi_rpc import HUB_URL_PLACEHOLDER, PiRpcBridge  # noqa: E402
 
 ECHO_PI = textwrap.dedent("""\
     import sys, json
@@ -163,12 +163,41 @@ def test_garbage_stdout_counts_as_a_crash(tmp_path):
 
 
 def test_skill_prompt_path_appended_to_argv(tmp_path):
-    # ADR 0044's pi-skill-prompt wiring: --append-system-prompt <path> must
-    # reach every spawned subprocess's argv when configured.
+    # ADR 0044's pi-skill-prompt wiring: --append-system-prompt <text> must
+    # reach every spawned subprocess's argv when configured -- as the file's
+    # own content (no HUB_URL_PLACEHOLDER here), not the path.
     prompt_path = tmp_path / "pi_skill_prompt.md"
     prompt_path.write_text("be concise")
     bridge = PiRpcBridge(pi_command=sys.executable, extra_args=(), skill_prompt_path=prompt_path)
-    assert bridge._argv[-2:] == ["--append-system-prompt", str(prompt_path)]
+    assert bridge._argv[-2:] == ["--append-system-prompt", "be concise"]
+
+
+def test_skill_prompt_hub_url_placeholder_substituted(tmp_path):
+    # The hub-address portability fix: pi_skill_prompt.md's HUB_URL_PLACEHOLDER
+    # must become this bridge's own configured hub_url (BridgeConfig.hub_url /
+    # PI_BRIDGE_HUB_URL), not a hardcoded localhost -- so pi's own curl calls
+    # to GET /api/agents.md reach the hub even when bridge and pi subprocess
+    # run in different network namespaces/containers.
+    prompt_path = tmp_path / "pi_skill_prompt.md"
+    prompt_path.write_text(f"fetch {HUB_URL_PLACEHOLDER}/api/agents.md")
+    bridge = PiRpcBridge(
+        pi_command=sys.executable,
+        extra_args=(),
+        skill_prompt_path=prompt_path,
+        hub_url="http://10.0.0.5:9999",
+    )
+    assert bridge._argv[-2:] == ["--append-system-prompt", "fetch http://10.0.0.5:9999/api/agents.md"]
+
+
+def test_skill_prompt_default_hub_url_matches_bridge_config_default(tmp_path):
+    # hub_url's own default here must match BridgeConfig.hub_url's default
+    # (scripts/bridges/config.py) -- the two are only ever wired together by
+    # scripts/pi_bridge.py passing hub_url=config.hub_url explicitly, so
+    # nothing else enforces they agree.
+    prompt_path = tmp_path / "pi_skill_prompt.md"
+    prompt_path.write_text(HUB_URL_PLACEHOLDER)
+    bridge = PiRpcBridge(pi_command=sys.executable, extra_args=(), skill_prompt_path=prompt_path)
+    assert bridge._argv[-2:] == ["--append-system-prompt", "http://127.0.0.1:7010"]
 
 
 def test_skill_prompt_path_omitted_when_not_configured(tmp_path):
