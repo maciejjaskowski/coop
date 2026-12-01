@@ -84,7 +84,22 @@ def _fake_pi(tmp_path, name, source):
 def test_send_roundtrip(tmp_path):
     bridge = _fake_pi(tmp_path, "echo_pi.py", ECHO_PI)
     try:
-        assert bridge.send("doc-a", "hello") == "echo:hello"
+        # ECHO_PI echoes back the exact `message` field it received, which
+        # includes the section_id prefix -- proving the roundtrip carries
+        # whatever text this bridge actually sends, prefix and all.
+        assert bridge.send("doc-a", "hello", "sec-1") == "echo:<section_id>sec-1</section_id>\nhello"
+    finally:
+        bridge.restart("doc-a")
+
+
+def test_section_id_is_prefixed_into_the_outgoing_message(tmp_path):
+    # pi's `prompt` command has no field besides `message` that reaches the
+    # model (see module docstring) -- section_id must travel as a text
+    # prefix inside `message` itself, on every send, not as a sibling field.
+    bridge = _fake_pi(tmp_path, "echo_pi.py", ECHO_PI)
+    try:
+        reply = bridge.send("doc-a", "please fix this", "intro")
+        assert reply == "echo:<section_id>intro</section_id>\nplease fix this"
     finally:
         bridge.restart("doc-a")
 
@@ -94,9 +109,9 @@ def test_same_process_reused_across_sends(tmp_path):
     # session that only replies once per invocation would prove this wrong.
     bridge = _fake_pi(tmp_path, "echo_pi.py", ECHO_PI)
     try:
-        bridge.send("doc-a", "first")
+        bridge.send("doc-a", "first", "sec-1")
         pid_after_first = bridge._sessions["doc-a"].process.pid
-        bridge.send("doc-a", "second")
+        bridge.send("doc-a", "second", "sec-1")
         pid_after_second = bridge._sessions["doc-a"].process.pid
         assert pid_after_first == pid_after_second
     finally:
@@ -106,8 +121,8 @@ def test_same_process_reused_across_sends(tmp_path):
 def test_independent_sessions_per_doc(tmp_path):
     bridge = _fake_pi(tmp_path, "echo_pi.py", ECHO_PI)
     try:
-        bridge.send("doc-a", "x")
-        bridge.send("doc-b", "y")
+        bridge.send("doc-a", "x", "sec-1")
+        bridge.send("doc-b", "y", "sec-1")
         assert bridge._sessions["doc-a"].process.pid != bridge._sessions["doc-b"].process.pid
     finally:
         bridge.restart("doc-a")
@@ -119,7 +134,7 @@ def test_success_false_response_is_a_reply_not_a_crash(tmp_path):
     # to the prompt -- surfaced as reply text, the session stays usable.
     bridge = _fake_pi(tmp_path, "no_model_pi.py", NO_MODEL_PI)
     try:
-        reply = bridge.send("doc-g", "hello")
+        reply = bridge.send("doc-g", "hello", "sec-1")
         assert reply == "pi error: No API key found for the selected model."
         assert not bridge.is_paused("doc-g")
     finally:
@@ -129,25 +144,25 @@ def test_success_false_response_is_a_reply_not_a_crash(tmp_path):
 def test_crashed_process_pauses_and_raises(tmp_path):
     bridge = _fake_pi(tmp_path, "crashing_pi.py", CRASHING_PI)
     with pytest.raises(BridgeCrashed):
-        bridge.send("doc-c", "boom")
+        bridge.send("doc-c", "boom", "sec-1")
     assert bridge.is_paused("doc-c")
 
 
 def test_paused_session_never_silently_restarts(tmp_path):
     bridge = _fake_pi(tmp_path, "crashing_pi.py", CRASHING_PI)
     with pytest.raises(BridgeCrashed):
-        bridge.send("doc-d", "boom")
+        bridge.send("doc-d", "boom", "sec-1")
     # Calling send() again without restart() must not quietly spin up a new
     # process -- it must keep refusing.
     with pytest.raises(BridgeCrashed):
-        bridge.send("doc-d", "again")
+        bridge.send("doc-d", "again", "sec-1")
     assert bridge.is_paused("doc-d")
 
 
 def test_restart_clears_pause_and_starts_fresh_session(tmp_path):
     bridge = _fake_pi(tmp_path, "crashing_pi.py", CRASHING_PI)
     with pytest.raises(BridgeCrashed):
-        bridge.send("doc-e", "boom")
+        bridge.send("doc-e", "boom", "sec-1")
     assert bridge.is_paused("doc-e")
 
     bridge.restart("doc-e")
@@ -158,7 +173,7 @@ def test_restart_clears_pause_and_starts_fresh_session(tmp_path):
 def test_garbage_stdout_counts_as_a_crash(tmp_path):
     bridge = _fake_pi(tmp_path, "garbage_pi.py", GARBAGE_PI)
     with pytest.raises(BridgeCrashed):
-        bridge.send("doc-f", "hello")
+        bridge.send("doc-f", "hello", "sec-1")
     assert bridge.is_paused("doc-f")
 
 
@@ -221,7 +236,7 @@ def test_unstartable_command_raises_bridge_crashed_not_a_raw_os_error(tmp_path):
     bridge = PiRpcBridge(pi_command=missing_command, extra_args=())
 
     with pytest.raises(BridgeCrashed) as excinfo:
-        bridge.send("doc-h", "hello")
+        bridge.send("doc-h", "hello", "sec-1")
 
     # The message must be useful for diagnosing *which* command failed.
     assert missing_command in str(excinfo.value)

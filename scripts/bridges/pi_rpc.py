@@ -11,7 +11,15 @@ Wire protocol -- Pi's real `--mode rpc` JSONL protocol, verified against the
 installed `pi` binary: one JSON record per line each direction.
 
 Outgoing: a `prompt` command, `{"id": <generated>, "type": "prompt",
-"message": <comment text>}`.
+"message": <comment text>}`. The `prompt` command's own schema (verified
+against the installed package's `dist/modes/rpc/rpc-types.d.ts` and
+`rpc-mode.js`) has no field besides `message` that reaches the model at
+all -- any extra top-level key is silently dropped by Pi's own RPC handler
+-- so `section_id` cannot travel as a sibling field next to `message`. It
+is instead prefixed into `message` itself, on every send (not only on a
+section change): `<section_id>{section_id}</section_id>` followed by a
+newline and the comment's original text, verbatim. This is the only way
+Pi can learn which section a comment belongs to at all.
 
 Incoming, in order:
 1. One `response` record for that same `id`. `success: false` means the
@@ -141,7 +149,7 @@ class PiRpcBridge(Bridge):
         self._sessions[doc] = session
         return session
 
-    def send(self, doc: str, text: str) -> str:
+    def send(self, doc: str, text: str, section_id: str) -> str:
         with self._lock:
             session = self._sessions.get(doc)
             if session is None:
@@ -151,8 +159,12 @@ class PiRpcBridge(Bridge):
                     f"pi-rpc session for doc {doc!r} is paused -- call restart() first"
                 )
 
+            # Prefixed every time (not only on a section change, see module
+            # docstring) -- this is the only channel that reaches the model
+            # at all, since no sibling field in the `prompt` command does.
+            message = f"<section_id>{section_id}</section_id>\n{text}"
             try:
-                return self._send_locked(doc, session, text)
+                return self._send_locked(doc, session, message)
             except BridgeCrashed:
                 session.paused = True
                 raise

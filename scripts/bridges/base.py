@@ -21,11 +21,13 @@ class BridgeCrashed(Exception):
 
 class Bridge(ABC):
     @abstractmethod
-    def send(self, doc: str, text: str) -> str:
+    def send(self, doc: str, text: str, section_id: str) -> str:
         """Feed `text` verbatim into `doc`'s own session -- starting one
         lazily on first use for that doc -- and return that session's
         reply, verbatim. Raises `BridgeCrashed` if the session's underlying
-        process has died."""
+        process has died. `section_id` identifies which section the comment
+        belongs to, for an implementation that needs to tell the underlying
+        tool that (see `pi_rpc.py`'s own use of it)."""
 
     @abstractmethod
     def restart(self, doc: str) -> None:

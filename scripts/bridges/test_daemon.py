@@ -68,16 +68,16 @@ class FakeBridge(Bridge):
     subprocess wire protocol."""
 
     def __init__(self):
-        self.sent: list[tuple[str, str]] = []
+        self.sent: list[tuple[str, str, str]] = []
         self.crash_next: set[str] = set()
         self._paused: set[str] = set()
 
-    def send(self, doc, text):
+    def send(self, doc, text, section_id):
         if doc in self.crash_next:
             self.crash_next.discard(doc)
             self._paused.add(doc)
             raise BridgeCrashed("boom")
-        self.sent.append((doc, text))
+        self.sent.append((doc, text, section_id))
         return f"reply:{text}"
 
     def restart(self, doc):
@@ -153,7 +153,7 @@ def test_comment_is_landed_and_reply_posted_verbatim(client, doc, make_daemon):
             r["text"] == "reply:hello pi" for r in _section(client, doc, "general")["replies"]
         )
     )
-    assert bridge.sent == [(doc, "hello pi")]  # fed verbatim, no interpretation
+    assert bridge.sent == [(doc, "hello pi", "general")]  # fed verbatim, no interpretation
     general = _section(client, doc, "general")
     assert any(c["text"] == "hello pi" for c in general["comments"])  # landed, ADR 0035
 
@@ -209,12 +209,12 @@ def test_crash_on_one_doc_does_not_stop_other_docs_from_being_served(client, dat
         )
     )
     assert not daemon._docs[doc_b].paused
-    assert bridge.sent == [(doc_b, "hello from doc b")]  # doc b still fed normally
+    assert bridge.sent == [(doc_b, "hello from doc b", "general")]  # doc b still fed normally
 
     # doc b keeps working later too, undisturbed by doc a's pause.
     _post_comment(client, doc_b, "general", "still alive")
     _wait_until(
-        lambda: bridge.sent == [(doc_b, "hello from doc b"), (doc_b, "still alive")]
+        lambda: bridge.sent == [(doc_b, "hello from doc b", "general"), (doc_b, "still alive", "general")]
     )
 
 
@@ -258,12 +258,12 @@ def test_hub_land_failure_on_one_doc_does_not_stop_other_docs_from_being_served(
             for r in _section(client, doc_b, "general")["replies"]
         )
     )
-    assert bridge.sent == [(doc_b, "hello from doc b")]  # doc b still fed normally
+    assert bridge.sent == [(doc_b, "hello from doc b", "general")]  # doc b still fed normally
 
     # doc b keeps working later too, undisturbed by doc a's failure.
     _post_comment(client, doc_b, "general", "still alive")
     _wait_until(
-        lambda: bridge.sent == [(doc_b, "hello from doc b"), (doc_b, "still alive")]
+        lambda: bridge.sent == [(doc_b, "hello from doc b", "general"), (doc_b, "still alive", "general")]
     )
 
 
@@ -455,7 +455,7 @@ def test_stale_since_id_recovers_by_catching_up_from_scratch(client, doc, make_d
     daemon._docs[doc].since_id = "does-not-exist"
     _post_comment(client, doc, "general", "hi")
 
-    _wait_until(lambda: bridge.sent == [(doc, "hi")])
+    _wait_until(lambda: bridge.sent == [(doc, "hi", "general")])
 
 
 class _SlowForOneDocBridge(Bridge):
@@ -470,7 +470,7 @@ class _SlowForOneDocBridge(Bridge):
         self.slow_send_returned = threading.Event()
         self._paused: set[str] = set()
 
-    def send(self, doc, text):
+    def send(self, doc, text, section_id):
         if doc == self._slow_doc:
             time.sleep(self._delay)
             self.slow_send_returned.set()

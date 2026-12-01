@@ -297,7 +297,7 @@ class PiBridgeDaemon:
             return True
 
         try:
-            reply_text = self._bridge.send(doc, text)
+            reply_text = self._bridge.send(doc, text, section_id)
         except BridgeCrashed as e:
             doc_state.paused = True
             logger.error("doc %s: pi process crashed: %s", doc, e)

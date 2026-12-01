@@ -87,6 +87,14 @@ since retries, compaction, or follow-up work can still continue past that
 point. Only the no-further-work signal means the accumulated text is the
 complete reply.
 
+A feed call also carries which section the comment belongs to, since Pi has
+no other way of knowing: Pi's own request format for running a piece of
+text as a prompt has exactly one field for that text and no sibling field
+the model side of Pi's RPC mode actually reads, so the section identifier
+travels as a plain text prefix inside that one field instead, on every
+feed call, rather than as a separate piece of structured data Pi's own
+protocol has no place for.
+
 A dead process — exited, stdout closed before a reply was read, or an
 unparseable response — marks that session paused and raises the crash
 signal; so does the process failing to start at all, for whatever reason
