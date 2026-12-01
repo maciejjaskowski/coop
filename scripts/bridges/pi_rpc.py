@@ -35,6 +35,14 @@ raises `BridgeCrashed` -- this bridge never restarts a session on its own;
 only an explicit `restart()` call does. A clean `success: false` response
 from Pi itself (e.g. "no model configured") is distinct from this: it is
 surfaced as an ordinary reply, not a crash.
+
+`skill_prompt_path`, when given, is appended to every spawned subprocess's
+argv as `--append-system-prompt <path>` -- the mechanism `scripts/bridges/
+pi_skill_prompt.md` rides on to tell Pi about the hub's HTTP API (see
+`agents/coop-api.md`) without this project maintaining an MCP server. Unlike
+`pi_command`, a bad path here is checked eagerly at construction time, not
+lazily on first `send()`: it's a bridge-level misconfiguration that would be
+identical for every doc, not a per-doc runtime failure.
 """
 from __future__ import annotations
 
@@ -42,6 +50,7 @@ import json
 import subprocess
 import threading
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from bridges.base import Bridge, BridgeCrashed
@@ -64,8 +73,21 @@ class PiRpcBridge(Bridge):
         self,
         pi_command: str = "pi",
         extra_args: tuple[str, ...] = ("--mode", "rpc", "--no-session"),
+        skill_prompt_path: Path | None = None,
     ):
         self._argv = [pi_command, *extra_args]
+        if skill_prompt_path is not None:
+            # A bad/missing path here is a bridge-level misconfiguration, not
+            # a per-doc session failure -- it would affect every doc's
+            # subprocess identically, so it's checked once, eagerly, here,
+            # rather than surfacing per-doc as a BridgeCrashed on the first
+            # send() (the same way a bad pi_command only surfaces lazily,
+            # since that one genuinely can't be checked until Popen tries).
+            if not skill_prompt_path.is_file():
+                raise ValueError(
+                    f"pi skill prompt file not found: {skill_prompt_path!r}"
+                )
+            self._argv += ["--append-system-prompt", str(skill_prompt_path)]
         self._sessions: dict[str, _Session] = {}
         self._lock = threading.Lock()
 

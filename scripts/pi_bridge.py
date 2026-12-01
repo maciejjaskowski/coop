@@ -3,7 +3,7 @@
 start-pi-bridge.sh, not meant to be run directly in production -- see that
 script for the env vars it reads via bridges.config.load_config()
 (PI_BRIDGE_REQUIRE_MARKER, PI_BRIDGE_HUB_URL, PI_BRIDGE_AGENT_ID,
-PI_BRIDGE_PI_COMMAND, PI_BRIDGE_POLL_INTERVAL).
+PI_BRIDGE_PI_COMMAND, PI_BRIDGE_POLL_INTERVAL, PI_BRIDGE_SKILL_PROMPT_PATH).
 
 Not part of the hub's own request-serving process and not invoked by any
 Claude Code hook -- a standalone process the same way
@@ -38,7 +38,10 @@ def main() -> None:
     # that was always meant to stay on 127.0.0.1.
     http = httpx.Client(base_url=config.hub_url, timeout=10.0, trust_env=False)
     hub = HubClient(http)
-    bridge = PiRpcBridge(pi_command=config.pi_command)
+    bridge = PiRpcBridge(
+        pi_command=config.pi_command,
+        skill_prompt_path=config.pi_skill_prompt_path,
+    )
     daemon = PiBridgeDaemon(hub, bridge, agent_id=config.agent_id)
 
     logging.getLogger("pi_bridge").info(
