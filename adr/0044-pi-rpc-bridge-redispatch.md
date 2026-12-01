@@ -199,15 +199,50 @@ Per notification line, the daemon:
      comment; a normal reply posts the session's own response text back,
      verbatim, the same way.
 
-The daemon process itself holds no durable state beyond its own in-memory
-catch-up cursor and pause bookkeeping per doc, and each doc's running Pi
-subprocess — restarting the daemon loses both, but loses no comment: the
+The daemon process itself holds no durable state beyond each doc's own
+catch-up cursor (persisted — see "Surviving a daemon restart" below), its
+in-memory pause bookkeeping, and each doc's running Pi subprocess —
+restarting the daemon loses the latter two, but loses no comment: the
 hub's catch-up endpoint replays anything missed (ADR 0029), landing a
 second time is a no-op (ADR 0035), and a comment that was landed but not
 yet fed/replied before a crash is simply reprocessed as if new on the next
 poll. This is an accepted, documented gap matching the hub's existing
 single-process, at-least-once delivery model, not a new failure mode this
 bridge introduces.
+
+### The catch-up cursor is persisted across a daemon restart (amendment)
+
+Keeping a doc's catch-up cursor (`since_id`) in this process's own memory
+only, with no persistence, is not the harmless gap it might look like: a
+missing cursor makes catch-up replay a doc's entire comment history from
+the start, and landing being idempotent only means a replayed comment
+doesn't appear twice in the doc's own state — it says nothing about
+everything else this daemon does per comment once it's landed. Feeding the
+comment's text to Pi and posting Pi's reply back through the hub are both
+unconditional, not guarded by any "have I already replied to this one"
+check, so a missing cursor makes the daemon re-*act* on every comment in
+the doc's history, not just re-*see* it: re-feed each one to Pi (consuming
+a real model call) and re-post a reply for each. A daemon that restarts
+repeatedly compounds this with no process-visible error at all — nothing
+the daemon checks for is actually wrong by its own, incomplete definition
+of "already handled" — so a doc with only a handful of real comments can
+end up with a reply history many times longer than that.
+
+Each doc's `since_id` is therefore persisted to a small checkpoint file
+local to this bridge's own process (a flat `{doc_slug: since_id}` map, one
+file for every watched doc, written after each comment handled) and
+reloaded from there whenever that doc starts being watched, rather than a
+doc always starting from an empty cursor. This file is not a second copy of
+the hub's own comment history or ordering guarantee — `comments.jsonl`
+(ADR 0029) remains the sole durable record of what was said — it is
+strictly this process's own "how far did I get" bookkeeping, needed because
+nothing else tracks that on this process's behalf. A cursor the hub no
+longer recognizes (`UnknownSinceId`, e.g. the doc's history was reset
+hub-side) falls back to a full catch-up the same way an unrecognized
+in-memory cursor always has. Deliberately kept out of the hub's own data
+directory: this bridge talks to the hub only over its existing HTTP API
+(the constraint this decision opened with), so its own checkpoint lives in
+storage this bridge itself owns, not storage the hub owns.
 
 ### Deployment
 

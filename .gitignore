@@ -1,5 +1,6 @@
 hub.pid
 *.log
+scripts/bridges/pi-bridge-cursor.json*
 __pycache__/
 *.pyc
 .DS_Store

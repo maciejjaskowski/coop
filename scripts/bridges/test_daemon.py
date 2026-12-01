@@ -23,6 +23,7 @@ single `poll_once()` call the way the old single-threaded loop allowed.
 so the group/marker-filtering tests below, which only exercise discovery,
 still call it directly and assert synchronously.
 """
+import json
 import os
 import sys
 import threading
@@ -456,6 +457,64 @@ def test_stale_since_id_recovers_by_catching_up_from_scratch(client, doc, make_d
     _post_comment(client, doc, "general", "hi")
 
     _wait_until(lambda: bridge.sent == [(doc, "hi", "general")])
+
+
+def test_persisted_cursor_survives_a_restart_and_is_not_replayed(client, doc, tmp_path):
+    # The real production bug this proves can't happen again: without a
+    # persisted cursor, a second daemon instance (standing in for the same
+    # process restarted) would default to since_id=None and replay every
+    # comment already handled by the first instance -- re-feeding it to the
+    # bridge and re-replying, every single restart.
+    cursor_path = tmp_path / "cursor.json"
+    bridge = FakeBridge()
+    first = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID, cursor_path=cursor_path)
+    first.watch_doc(doc)
+
+    _post_comment(client, doc, "general", "hello pi")
+    _wait_until(lambda: bridge.sent == [(doc, "hello pi", "general")])
+    first.stop_all()
+
+    # A second daemon instance, pointed at the same checkpoint file --
+    # simulating this process being killed and restarted.
+    second = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID, cursor_path=cursor_path)
+    try:
+        second.watch_doc(doc)
+        # No new comment is posted here -- if the second instance replayed
+        # "hello pi" (the bug), bridge.sent would grow to two entries. Give
+        # its worker thread a few poll cycles to (wrongly) do so before
+        # asserting it didn't.
+        time.sleep(TEST_POLL_INTERVAL_SECONDS * 10)
+        assert bridge.sent == [(doc, "hello pi", "general")]  # not re-fed/re-replied
+
+        # The cursor did resume from where the first instance left off, not
+        # from scratch: a genuinely new comment is still handled normally.
+        _post_comment(client, doc, "general", "still works after restart")
+        _wait_until(
+            lambda: bridge.sent
+            == [(doc, "hello pi", "general"), (doc, "still works after restart", "general")]
+        )
+    finally:
+        second.stop_all()
+
+
+def test_persisted_cursor_falls_back_to_full_catch_up_when_unknown(client, doc, tmp_path):
+    # Mirrors test_stale_since_id_recovers_by_catching_up_from_scratch above,
+    # but for a cursor reloaded from the checkpoint *file* rather than one
+    # already in memory -- e.g. the doc's comments.jsonl was reset hub-side
+    # after the cursor was persisted.
+    cursor_path = tmp_path / "cursor.json"
+    cursor_path.write_text(json.dumps({doc: "does-not-exist"}))
+
+    bridge = FakeBridge()
+    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID, cursor_path=cursor_path)
+    daemon.watch_doc(doc)
+    try:
+        _post_comment(client, doc, "general", "hi")
+        _wait_until(lambda: bridge.sent == [(doc, "hi", "general")])
+        # The stale entry was overwritten once real data flowed again.
+        _wait_until(lambda: json.loads(cursor_path.read_text())[doc] != "does-not-exist")
+    finally:
+        daemon.stop_all()
 
 
 class _SlowForOneDocBridge(Bridge):

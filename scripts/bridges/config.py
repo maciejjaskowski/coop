@@ -18,6 +18,17 @@ from pathlib import Path
 # daemon is launched from.
 _DEFAULT_PI_SKILL_PROMPT_PATH = Path(__file__).resolve().parent / "pi_skill_prompt.md"
 
+# This bridge's own per-doc catch-up-cursor checkpoint (ADR 0044 amendment),
+# resolved relative to this file's own location for the same reason as the
+# skill prompt path above. Deliberately *not* under INTERACTIVE_DOCS_DATA:
+# that directory is the hub's own storage, and ADR 0044 commits this bridge
+# to talking to the hub only over its existing HTTP API, never by reading or
+# writing anything under the hub's own data directory. This checkpoint is
+# the opposite kind of state -- this process's own private "how far did I
+# get" bookkeeping, which nothing else reads or writes -- so it lives next
+# to this bridge's own code instead.
+_DEFAULT_CURSOR_PATH = Path(__file__).resolve().parent / "pi-bridge-cursor.json"
+
 
 @dataclass(frozen=True)
 class BridgeConfig:
@@ -27,6 +38,7 @@ class BridgeConfig:
     poll_interval_seconds: float = 1.5
     require_marker: bool = True
     pi_skill_prompt_path: Path | None = _DEFAULT_PI_SKILL_PROMPT_PATH
+    cursor_file_path: Path | None = _DEFAULT_CURSOR_PATH
 
 
 def load_config() -> BridgeConfig:
@@ -41,6 +53,18 @@ def load_config() -> BridgeConfig:
     else:
         pi_skill_prompt_path = Path(skill_prompt_env)
 
+    cursor_path_env = os.environ.get("PI_BRIDGE_CURSOR_PATH")
+    cursor_file_path: Path | None
+    if cursor_path_env is None:
+        cursor_file_path = _DEFAULT_CURSOR_PATH
+    elif cursor_path_env == "":
+        # Same opt-out convention as PI_BRIDGE_SKILL_PROMPT_PATH above: an
+        # operator explicitly choosing "no persisted cursor, same
+        # in-memory-only behavior as before this change" over the default.
+        cursor_file_path = None
+    else:
+        cursor_file_path = Path(cursor_path_env)
+
     return BridgeConfig(
         hub_url=os.environ.get("PI_BRIDGE_HUB_URL", "http://127.0.0.1:7010"),
         agent_id=os.environ.get("PI_BRIDGE_AGENT_ID", "pi-rpc-bridge"),
@@ -48,4 +72,5 @@ def load_config() -> BridgeConfig:
         poll_interval_seconds=float(os.environ.get("PI_BRIDGE_POLL_INTERVAL", "1.5")),
         require_marker=os.environ.get("PI_BRIDGE_REQUIRE_MARKER", "1") != "0",
         pi_skill_prompt_path=pi_skill_prompt_path,
+        cursor_file_path=cursor_file_path,
     )

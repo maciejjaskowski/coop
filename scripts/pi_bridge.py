@@ -43,7 +43,7 @@ def main() -> None:
         skill_prompt_path=config.pi_skill_prompt_path,
         hub_url=config.hub_url,
     )
-    daemon = PiBridgeDaemon(hub, bridge, agent_id=config.agent_id)
+    daemon = PiBridgeDaemon(hub, bridge, agent_id=config.agent_id, cursor_path=config.cursor_file_path)
 
     logging.getLogger("pi_bridge").info(
         "pi-rpc bridge starting (require_marker=%s, hub=%s, agent_id=%s, pi=%s)",

@@ -1,14 +1,21 @@
 """The push-daemon polling loop driving a `Bridge` from the hub's existing
-HTTP API (ADR 0044). This process holds no state the hub doesn't already
-expose: if it's killed and restarted, each doc's own `GET /api/comments`
-catch-up (no `since_id` the first time) replays whatever was missed, same
-as any other agent reconnecting (ADR 0029). A restart does lose this
-process's own in-memory `since_id`/pause bookkeeping and any running `pi`
-subprocess -- a comment already landed *and* replied before the restart is
-never redone (landing is idempotent, ADR 0035), but one that was landed yet
-not fed/replied before a crash is reprocessed as if new on the next poll.
-Accepted, documented gap, not a silent loss: it's always visible again via
-`GET /api/comments`.
+HTTP API (ADR 0044). Each doc's own catch-up cursor (`since_id`) is
+persisted to a small local checkpoint file (`_CursorStore`, ADR 0044
+amendment) as it advances, and reloaded from there -- instead of always
+starting at `None` -- the next time that doc is watched, including after
+this process itself has been killed and restarted. This is this bridge's
+own private "how far did I get" bookkeeping; it is not a second copy of the
+hub's own comment history, which remains the sole durable record (ADR
+0029) -- losing the checkpoint file (or a stale/unknown entry in it) is
+recovered the same way an unknown in-memory cursor always was: fall back to
+`since_id=None` and let the hub's own catch-up replay whatever is actually
+new. A restart does still lose this process's own in-memory pause
+bookkeeping and any running `pi` subprocess -- a comment already landed
+*and* replied before the restart is never redone (landing is idempotent,
+ADR 0035; re-feeding/re-replying is avoided by the persisted cursor
+above), but one that was landed yet not fed/replied before a crash is
+reprocessed as if new on the next poll. Accepted, documented gap, not a
+silent loss: it's always visible again via `GET /api/comments`.
 
 Which groups get watched is itself discovered, not configured: every main
 thread cycle (`run_forever` -> `poll_once`) re-polls `GET /api/groups`
@@ -90,11 +97,13 @@ cycle, not the whole bridge process.
 """
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from pathlib import Path
+from typing import Any, cast
 
 from bridges.base import Bridge, BridgeCrashed
 from bridges.hub_client import HubClient, UnknownSinceId
@@ -110,6 +119,67 @@ CRASH_REPLY = (
 RESTART_REPLY = "pi-rpc bridge: restarted the Pi process for this doc."
 
 DEFAULT_POLL_INTERVAL_SECONDS = 1.5
+
+
+class _CursorStore:
+    """Persists every watched doc's catch-up cursor (`since_id`) to a single
+    flat JSON file (`{doc_slug: since_id}`), so a daemon restart can reload
+    each doc's own progress instead of starting over at `since_id=None`
+    (ADR 0044 amendment). Deliberately one file for every doc, not one file
+    per doc -- same "one process, one checkpoint" simplicity as the rest of
+    this daemon's own deployment story.
+
+    Read once per doc, by `watch_doc` (today, always the main discovery
+    thread); written repeatedly thereafter, once per poll cycle, by that
+    doc's own worker thread. Those writes come from as many different
+    threads as there are watched docs, all against the same shared file, so
+    a lock serializes every read-modify-write here -- the same discipline
+    `PiBridgeDaemon._lock` already applies to `self._docs` for the same
+    reason. `path=None` disables persistence entirely (an explicit opt-out,
+    see `BridgeConfig.cursor_file_path`), reverting to the pre-amendment
+    in-memory-only behavior.
+    """
+
+    def __init__(self, path: Path | None):
+        self._path = path
+        self._lock = threading.Lock()
+
+    def load(self, doc: str) -> str | None:
+        if self._path is None:
+            return None
+        with self._lock:
+            return self._read().get(doc)
+
+    def save(self, doc: str, since_id: str | None) -> None:
+        if self._path is None:
+            return
+        with self._lock:
+            data = self._read()
+            data[doc] = since_id
+            self._write(data)
+
+    def _read(self) -> dict[str, str | None]:
+        assert self._path is not None
+        try:
+            raw = self._path.read_text()
+        except FileNotFoundError:
+            return {}
+        try:
+            return cast("dict[str, str | None]", json.loads(raw))
+        except json.JSONDecodeError:
+            logger.warning("cursor file %s is corrupt, treating as empty", self._path)
+            return {}
+
+    def _write(self, data: dict[str, str | None]) -> None:
+        assert self._path is not None
+        # Write to a sibling tmp file and rename over the real one so a
+        # crash mid-write never leaves a half-written, corrupt checkpoint
+        # behind -- a crash costs at most the in-flight cycle's own update,
+        # same granularity as the in-memory cursor it backs up.
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = self._path.with_suffix(self._path.suffix + ".tmp")
+        tmp_path.write_text(json.dumps(data))
+        tmp_path.replace(self._path)
 
 
 @dataclass
@@ -130,11 +200,17 @@ class PiBridgeDaemon:
         bridge: Bridge,
         agent_id: str,
         poll_interval_seconds: float = DEFAULT_POLL_INTERVAL_SECONDS,
+        cursor_path: Path | None = None,
     ):
         self._hub = hub
         self._bridge = bridge
         self._agent_id = agent_id
         self._poll_interval_seconds = poll_interval_seconds
+        # cursor_path=None (the default): no persisted cursor, same
+        # in-memory-only behavior every test and caller that doesn't pass
+        # one already relies on; production passes
+        # BridgeConfig.cursor_file_path (see scripts/pi_bridge.py).
+        self._cursor_store = _CursorStore(cursor_path)
         self._docs: dict[str, _DocState] = {}
         self._watched_groups: set[str] = set()
         # Guards self._docs: the main thread reads/writes it from watch_doc
@@ -151,7 +227,12 @@ class PiBridgeDaemon:
             if doc in self._docs:
                 return
         self._hub.listen(doc, self._agent_id)
-        doc_state = _DocState()
+        # Resume from this doc's own persisted cursor (ADR 0044 amendment)
+        # rather than always starting at since_id=None -- the whole point of
+        # _CursorStore. A doc watched for the first time ever (nothing
+        # persisted yet) or with persistence disabled (cursor_path=None)
+        # both load() to None here, same as the pre-amendment default.
+        doc_state = _DocState(since_id=self._cursor_store.load(doc))
         with self._lock:
             self._docs[doc] = doc_state
         thread = threading.Thread(
@@ -248,8 +329,14 @@ class PiBridgeDaemon:
         try:
             lines = self._hub.poll_comments(doc, since_id=doc_state.since_id)
         except UnknownSinceId:
+            # Covers both a stale in-memory cursor and a stale *persisted*
+            # one just reloaded by watch_doc (e.g. this doc's comments.jsonl
+            # was reset hub-side) -- same recovery either way: drop back to
+            # since_id=None and let the loop below's per-line save()
+            # overwrite the stale persisted entry once new lines arrive.
             logger.warning("doc %s: stale since_id, catching up from scratch", doc)
             doc_state.since_id = None
+            self._cursor_store.save(doc, None)
             lines = self._hub.poll_comments(doc, since_id=None)
 
         keep_going = True
@@ -257,6 +344,11 @@ class PiBridgeDaemon:
             if not self._handle_line(doc, doc_state, line):
                 keep_going = False
             doc_state.since_id = line["id"]
+            # Persisted after each line (ADR 0044 amendment), not just once
+            # per poll cycle, so a restart mid-cycle loses at most the
+            # in-flight line, matching the in-memory cursor's own
+            # per-line granularity.
+            self._cursor_store.save(doc, doc_state.since_id)
         return keep_going
 
     def _handle_line(self, doc: str, doc_state: _DocState, line: dict[str, Any]) -> bool:
