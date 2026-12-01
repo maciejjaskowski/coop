@@ -162,6 +162,26 @@ def test_garbage_stdout_counts_as_a_crash(tmp_path):
     assert bridge.is_paused("doc-f")
 
 
+def test_skill_prompt_path_appended_to_argv(tmp_path):
+    # ADR 0044's pi-skill-prompt wiring: --append-system-prompt <path> must
+    # reach every spawned subprocess's argv when configured.
+    prompt_path = tmp_path / "pi_skill_prompt.md"
+    prompt_path.write_text("be concise")
+    bridge = PiRpcBridge(pi_command=sys.executable, extra_args=(), skill_prompt_path=prompt_path)
+    assert bridge._argv[-2:] == ["--append-system-prompt", str(prompt_path)]
+
+
+def test_skill_prompt_path_omitted_when_not_configured(tmp_path):
+    bridge = _fake_pi(tmp_path, "echo_pi.py", ECHO_PI)
+    assert "--append-system-prompt" not in bridge._argv
+
+
+def test_missing_skill_prompt_path_raises_at_construction(tmp_path):
+    missing_path = tmp_path / "does-not-exist.md"
+    with pytest.raises(ValueError, match=str(missing_path)):
+        PiRpcBridge(pi_command=sys.executable, extra_args=(), skill_prompt_path=missing_path)
+
+
 def test_unstartable_command_raises_bridge_crashed_not_a_raw_os_error(tmp_path):
     # The real failure this guards: PI_BRIDGE_PI_COMMAND resolving to a
     # binary name that isn't on PATH. subprocess.Popen itself never gets far
