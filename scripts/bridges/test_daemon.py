@@ -12,9 +12,21 @@ this file's collection path. Only the `Bridge` itself is faked (a
 `FakeBridge`, not a real `pi` subprocess -- that wire-protocol plumbing is
 scripts/bridges/test_pi_rpc.py's job), per "feature tests fake only the
 minimal parts needed."
+
+Since each doc's own poll/land/feed/reply loop now runs on its own
+worker thread (started by `watch_doc`) instead of being driven inline by
+`poll_once()`, most of these tests use a small `poll_interval_seconds` and
+`_wait_until` (poll-with-timeout) to observe the eventually-consistent
+result of that thread's own loop, rather than asserting immediately after a
+single `poll_once()` call the way the old single-threaded loop allowed.
+`poll_once()` itself now only drives discovery (`refresh_watched_groups`),
+so the group/marker-filtering tests below, which only exercise discovery,
+still call it directly and assert synchronously.
 """
 import os
 import sys
+import threading
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -29,6 +41,25 @@ from bridges.daemon import PiBridgeDaemon  # noqa: E402
 from bridges.hub_client import HubClient  # noqa: E402
 
 AGENT_ID = "pi-rpc-bridge"
+TEST_POLL_INTERVAL_SECONDS = 0.02
+
+
+def _wait_until(condition, timeout=2.0, interval=0.01):
+    # `condition` here typically re-reads a doc's state over HTTP while that
+    # same doc's own worker thread may be mid-write (land/reply) to it --
+    # transient read errors from that overlap (e.g. a torn read racing a
+    # non-atomic state.json write) are retried here rather than failing the
+    # assertion outright, since what this helper is actually proving is
+    # "eventually true", not "true on every individual poll".
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if condition():
+                return
+        except Exception:
+            pass
+        time.sleep(interval)
+    assert condition(), f"condition not met within {timeout}s"
 
 
 class FakeBridge(Bridge):
@@ -84,81 +115,126 @@ def _section(client, doc, section_id):
     return next(s for s in state["sections"] if s["id"] == section_id)
 
 
-def test_comment_is_landed_and_reply_posted_verbatim(client, doc):
+@pytest.fixture
+def make_daemon():
+    # Each doc's own worker thread now runs continuously once watch_doc
+    # starts it (see daemon.py's module docstring), rather than only
+    # advancing when a test calls poll_once() -- so every daemon built here
+    # is torn down (stop_all()) at the end of the test that created it, to
+    # avoid a lingering thread from one test still polling a TestClient/tmp
+    # data dir that the next test's fixtures have already replaced.
+    daemons = []
+
+    def _make(hub, bridge, agent_id=AGENT_ID, poll_interval_seconds=TEST_POLL_INTERVAL_SECONDS):
+        created = PiBridgeDaemon(
+            hub, bridge, agent_id=agent_id, poll_interval_seconds=poll_interval_seconds
+        )
+        daemons.append(created)
+        return created
+
+    yield _make
+
+    for created in daemons:
+        created.stop_all()
+
+
+def test_comment_is_landed_and_reply_posted_verbatim(client, doc, make_daemon):
     bridge = FakeBridge()
-    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+    daemon = make_daemon(HubClient(client), bridge)
     daemon.watch_doc(doc)
 
     _post_comment(client, doc, "general", "hello pi")
-    daemon.poll_once()
 
+    # Wait on the hub-visible reply, the last step of the line's handling --
+    # not on bridge.sent, which flips true slightly before the reply is
+    # actually posted to the hub.
+    _wait_until(
+        lambda: any(
+            r["text"] == "reply:hello pi" for r in _section(client, doc, "general")["replies"]
+        )
+    )
     assert bridge.sent == [(doc, "hello pi")]  # fed verbatim, no interpretation
     general = _section(client, doc, "general")
     assert any(c["text"] == "hello pi" for c in general["comments"])  # landed, ADR 0035
-    assert any(r["text"] == "reply:hello pi" for r in general["replies"])  # replied, ADR 0028
 
 
-def test_crash_lands_the_comment_but_pauses_and_flags_the_doc(client, doc):
+def test_crash_lands_the_comment_but_pauses_and_flags_the_doc(client, doc, make_daemon):
     bridge = FakeBridge()
-    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+    daemon = make_daemon(HubClient(client), bridge)
     daemon.watch_doc(doc)
     bridge.crash_next.add(doc)
 
     _post_comment(client, doc, "general", "trigger crash")
-    daemon.poll_once()
 
+    # Wait on the hub-visible crash reply, the last step of the line's
+    # handling -- not on daemon._docs[doc].paused, which flips true slightly
+    # before that reply is actually posted to the hub.
+    _wait_until(
+        lambda: any(
+            "crashed" in r["text"] for r in _section(client, doc, "general")["replies"]
+        )
+    )
     assert daemon._docs[doc].paused
     general = _section(client, doc, "general")
     assert any(c["text"] == "trigger crash" for c in general["comments"])
-    assert any("crashed" in r["text"] for r in general["replies"])
 
 
-def test_crash_on_one_doc_does_not_stop_other_docs_from_being_served(client, data_dir):
+def test_crash_on_one_doc_does_not_stop_other_docs_from_being_served(client, data_dir, make_daemon):
     # The actual regression this proves can't happen again: a doc whose
     # underlying process fails to start even (e.g. the configured pi command
-    # isn't found on PATH) must only pause that one doc -- not raise out of
-    # poll_once()/run_forever() and take down every other doc this same
-    # daemon process is serving.
+    # isn't found on PATH) must only pause that one doc -- not take down
+    # that doc's own worker thread in a way that affects any other doc's
+    # thread in this same daemon process.
     resp_a = client.post("/api/docs", json={"title": "Doc A"})
     doc_a = resp_a.json()["slug"]
     resp_b = client.post("/api/docs", json={"title": "Doc B"})
     doc_b = resp_b.json()["slug"]
 
     bridge = FakeBridge()
-    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+    daemon = make_daemon(HubClient(client), bridge)
     daemon.watch_doc(doc_a)
     daemon.watch_doc(doc_b)
     bridge.crash_next.add(doc_a)
 
     _post_comment(client, doc_a, "general", "trigger crash")
     _post_comment(client, doc_b, "general", "hello from doc b")
-    daemon.poll_once()  # must not raise -- both docs are polled in one cycle
 
-    assert daemon._docs[doc_a].paused
+    _wait_until(lambda: daemon._docs[doc_a].paused)
+    # Wait on doc b's hub-visible reply, not bridge.sent, which flips true
+    # slightly before that reply is actually posted to the hub.
+    _wait_until(
+        lambda: any(
+            r["text"] == "reply:hello from doc b"
+            for r in _section(client, doc_b, "general")["replies"]
+        )
+    )
     assert not daemon._docs[doc_b].paused
     assert bridge.sent == [(doc_b, "hello from doc b")]  # doc b still fed normally
-    general_b = _section(client, doc_b, "general")
-    assert any(r["text"] == "reply:hello from doc b" for r in general_b["replies"])
 
-    # doc b keeps working on later polls too, undisturbed by doc a's pause.
+    # doc b keeps working later too, undisturbed by doc a's pause.
     _post_comment(client, doc_b, "general", "still alive")
-    daemon.poll_once()
-    assert bridge.sent == [(doc_b, "hello from doc b"), (doc_b, "still alive")]
+    _wait_until(
+        lambda: bridge.sent == [(doc_b, "hello from doc b"), (doc_b, "still alive")]
+    )
 
 
-def test_hub_land_failure_on_one_doc_does_not_stop_other_docs_from_being_served(client, data_dir):
+def test_hub_land_failure_on_one_doc_does_not_stop_other_docs_from_being_served(
+    client, data_dir, make_daemon
+):
     # The regression this proves can't happen again: self._hub.land()
     # raising (e.g. httpx.HTTPStatusError from a 404 on POST
     # /api/comment/land, as actually happened in prod) must stay scoped to
-    # that one doc's line -- not propagate out of poll_once()/run_forever()
-    # and kill the daemon for every other doc.
+    # that one doc's worker thread -- not affect any other doc's own thread
+    # in this same daemon process. Previously this was proven by a single
+    # synchronous poll_once() call driving both docs inline; now each doc's
+    # thread polls independently, so we wait for each doc's own outcome.
     resp_a = client.post("/api/docs", json={"title": "Doc A"})
     doc_a = resp_a.json()["slug"]
     resp_b = client.post("/api/docs", json={"title": "Doc B"})
     doc_b = resp_b.json()["slug"]
 
     bridge = FakeBridge()
-    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+    daemon = make_daemon(HubClient(client), bridge)
     daemon.watch_doc(doc_a)
     daemon.watch_doc(doc_b)
 
@@ -173,45 +249,58 @@ def test_hub_land_failure_on_one_doc_does_not_stop_other_docs_from_being_served(
 
     _post_comment(client, doc_a, "general", "trigger land failure")
     _post_comment(client, doc_b, "general", "hello from doc b")
-    daemon.poll_once()  # must not raise -- both docs are polled in one cycle
 
+    # Wait on doc b's hub-visible reply, not bridge.sent, which flips true
+    # slightly before that reply is actually posted to the hub.
+    _wait_until(
+        lambda: any(
+            r["text"] == "reply:hello from doc b"
+            for r in _section(client, doc_b, "general")["replies"]
+        )
+    )
     assert bridge.sent == [(doc_b, "hello from doc b")]  # doc b still fed normally
-    general_b = _section(client, doc_b, "general")
-    assert any(r["text"] == "reply:hello from doc b" for r in general_b["replies"])
 
-    # doc b keeps working on later polls too, undisturbed by doc a's failure.
+    # doc b keeps working later too, undisturbed by doc a's failure.
     _post_comment(client, doc_b, "general", "still alive")
-    daemon.poll_once()
-    assert bridge.sent == [(doc_b, "hello from doc b"), (doc_b, "still alive")]
+    _wait_until(
+        lambda: bridge.sent == [(doc_b, "hello from doc b"), (doc_b, "still alive")]
+    )
 
 
-def test_paused_doc_lands_but_does_not_feed_until_restart_comment(client, doc):
+def test_paused_doc_lands_but_does_not_feed_until_restart_comment(client, doc, make_daemon):
     bridge = FakeBridge()
-    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+    daemon = make_daemon(HubClient(client), bridge)
     daemon.watch_doc(doc)
     bridge.crash_next.add(doc)
     _post_comment(client, doc, "general", "trigger crash")
-    daemon.poll_once()
-    assert daemon._docs[doc].paused
+    _wait_until(lambda: daemon._docs[doc].paused)
 
     _post_comment(client, doc, "general", "ignored while paused")
-    daemon.poll_once()
+
+    def _landed_ignored_comment():
+        general = _section(client, doc, "general")
+        return any(c["text"] == "ignored while paused" for c in general["comments"])
+
+    _wait_until(_landed_ignored_comment)  # still landed even while paused
     assert bridge.sent == []  # never fed to the bridge while paused
-    general = _section(client, doc, "general")
-    assert any(c["text"] == "ignored while paused" for c in general["comments"])  # still landed
 
     _post_comment(client, doc, "general", "please restart now")
-    daemon.poll_once()
+    # Wait on the hub-visible restart confirmation, not
+    # daemon._docs[doc].paused, which flips false slightly before that reply
+    # is actually posted to the hub.
+    _wait_until(
+        lambda: any(
+            "restarted" in r["text"] for r in _section(client, doc, "general")["replies"]
+        )
+    )
     assert not daemon._docs[doc].paused
-    general = _section(client, doc, "general")
-    assert any("restarted" in r["text"] for r in general["replies"])
     assert bridge.sent == []  # the restart trigger itself is not fed to pi
 
 
-def test_group_watch_picks_up_docs_added_after_watch_starts(client, data_dir):
+def test_group_watch_picks_up_docs_added_after_watch_starts(client, data_dir, make_daemon):
     client.post("/api/docs", json={"title": "Doc 1", "group": "team-docs"})
     bridge = FakeBridge()
-    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+    daemon = make_daemon(HubClient(client), bridge)
     daemon.watch_group("team-docs")
 
     response = client.post("/api/docs", json={"title": "Doc 2", "group": "team-docs"})
@@ -317,23 +406,78 @@ def test_repolling_an_already_watched_group_does_not_reissue_listen_group(client
     assert listen_group_calls == ["pi-team"]  # only issued once, not once per poll cycle
 
 
-def test_stop_listening_for_our_agent_id_drops_the_watch(client, doc):
+def test_stop_listening_for_our_agent_id_drops_the_watch(client, doc, make_daemon):
     bridge = FakeBridge()
-    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+    daemon = make_daemon(HubClient(client), bridge)
     daemon.watch_doc(doc)
 
     client.post("/api/listeners/clear", json={"doc": doc, "agent_id": AGENT_ID})
-    daemon.poll_once()
-    assert doc not in daemon._docs
+    # doc's own worker thread, not poll_once() (discovery-only now), reads
+    # the stop_listening line and drops the watch.
+    _wait_until(lambda: doc not in daemon._docs)
 
 
-def test_stale_since_id_recovers_by_catching_up_from_scratch(client, doc):
+def test_stale_since_id_recovers_by_catching_up_from_scratch(client, doc, make_daemon):
     bridge = FakeBridge()
-    daemon = PiBridgeDaemon(HubClient(client), bridge, agent_id=AGENT_ID)
+    daemon = make_daemon(HubClient(client), bridge)
     daemon.watch_doc(doc)
 
     daemon._docs[doc].since_id = "does-not-exist"
     _post_comment(client, doc, "general", "hi")
-    daemon.poll_once()
 
-    assert bridge.sent == [(doc, "hi")]
+    _wait_until(lambda: bridge.sent == [(doc, "hi")])
+
+
+class _SlowForOneDocBridge(Bridge):
+    """Replies instantly for every doc except `slow_doc`, where `send()`
+    sleeps for `delay` seconds first -- this is what actually blocked every
+    other doc in production (one real `pi` reply took ~10 minutes) before
+    each doc got its own worker thread."""
+
+    def __init__(self, slow_doc: str, delay: float):
+        self._slow_doc = slow_doc
+        self._delay = delay
+        self.slow_send_returned = threading.Event()
+        self._paused: set[str] = set()
+
+    def send(self, doc, text):
+        if doc == self._slow_doc:
+            time.sleep(self._delay)
+            self.slow_send_returned.set()
+        return f"reply:{text}"
+
+    def restart(self, doc):
+        self._paused.discard(doc)
+
+    def is_paused(self, doc):
+        return doc in self._paused
+
+
+def test_a_slow_docs_pi_reply_does_not_block_another_docs_reply(client, data_dir, make_daemon):
+    # The actual production incident this proves can't happen again: one
+    # doc's pi reply taking a long time (here, 0.3s standing in for the
+    # ~10-minute real case) must not delay another, unrelated doc's own
+    # reply -- each doc now has its own worker thread instead of sharing one
+    # inline poll loop.
+    resp_slow = client.post("/api/docs", json={"title": "Slow Doc"})
+    doc_slow = resp_slow.json()["slug"]
+    resp_fast = client.post("/api/docs", json={"title": "Fast Doc"})
+    doc_fast = resp_fast.json()["slug"]
+
+    bridge = _SlowForOneDocBridge(slow_doc=doc_slow, delay=0.3)
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc_slow)
+    daemon.watch_doc(doc_fast)
+
+    _post_comment(client, doc_slow, "general", "slow one")
+    _post_comment(client, doc_fast, "general", "fast one")
+
+    def _fast_doc_replied():
+        general = _section(client, doc_fast, "general")
+        return any(r["text"] == "reply:fast one" for r in general["replies"])
+
+    _wait_until(_fast_doc_replied, timeout=bridge._delay * 0.8)
+    # The fast doc's reply landed while the slow doc's send() call was still
+    # sleeping -- proof the two docs' worker threads ran concurrently
+    # instead of the fast doc waiting behind the slow one in a shared loop.
+    assert not bridge.slow_send_returned.is_set()

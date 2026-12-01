@@ -10,17 +10,39 @@ not fed/replied before a crash is reprocessed as if new on the next poll.
 Accepted, documented gap, not a silent loss: it's always visible again via
 `GET /api/comments`.
 
-Which groups get watched is itself discovered, not configured: every
-`poll_once()` cycle re-polls `GET /api/groups` (`refresh_watched_groups`)
-and starts watching (`watch_group`) any group not already watched that
-currently matches the configured filter -- either "name starts with the
-`pi-` prefix" or "every group, unfiltered" depending on
+Which groups get watched is itself discovered, not configured: every main
+thread cycle (`run_forever` -> `poll_once`) re-polls `GET /api/groups`
+(`refresh_watched_groups`) and starts watching (`watch_group`) any group not
+already watched that currently matches the configured filter -- either "name
+starts with the `pi-` prefix" or "every group, unfiltered" depending on
 `require_marker`. A group already being watched is never re-registered
 (`_watched_groups` dedup), and a group that stops matching is never
 un-watched -- only an explicit `stop_listening` control line drops any
 watch in this daemon, at either the doc or group level.
 
-Per-doc handling of one notification line, in order:
+Each doc, once discovered, gets its own dedicated worker thread
+(`watch_doc` starts it, lazily, the first time that doc is seen) that owns
+that doc's entire poll/land/feed/reply loop end to end, independent of every
+other doc's thread and of the main thread's own discovery loop. This is
+what makes one doc's slow `pi` reply (a real production case blocked for
+~10 minutes) no longer stall every other watched doc: the main thread only
+ever does discovery (`poll_once` -> `refresh_watched_groups` ->
+`watch_group`/`watch_doc`), never a doc's own comment polling or `Bridge`
+call, so it is never the one blocked waiting on a slow `pi` reply. No new
+in-memory queue exists between discovery and a doc's worker thread, and none
+is needed: `GET /api/comments`'s own `since_id` cursor (backed by
+`comments.jsonl`, ADR 0029) already is the durable, ordered, per-doc queue a
+thread starting fresh (or recovering from `UnknownSinceId`) replays from --
+duplicating that as an in-process queue would just be a second, redundant,
+non-durable copy of the same ordering guarantee. A doc's thread, once
+started, is never stopped by discovery -- only that doc's own
+`stop_listening` control line (read by that doc's own thread, since it's the
+one polling that doc's comments) ends it, by returning from the thread's
+loop.
+
+Per-doc handling of one notification line, in order (now run inside that
+doc's own worker thread rather than inline in a shared loop, but otherwise
+unchanged):
 
 1. `stop_listening` whose `agent_id` matches ours: drop the watch for that
    doc. (We never register for a group's own `events.jsonl` stream --
@@ -46,12 +68,21 @@ Per-doc handling of one notification line, in order:
    - otherwise: fed verbatim to `Bridge.send()`. A `BridgeCrashed` pauses
      the doc and posts the crash-flag reply; a normal reply posts pi's own
      response text back, verbatim, via `POST /api/reply`.
+
+Crash isolation is now at thread granularity rather than the shared-loop
+`try`/`except` it used to be: a `hub.land()` failure or a `BridgeCrashed`
+still never escapes the doc that raised it (see `_handle_line` below), and
+an unhandled error of any other kind inside a doc's worker loop is also
+caught there and logged, so one doc's own thread outliving a bug never
+takes any other doc's thread -- or the main discovery thread -- down with
+it.
 """
 from __future__ import annotations
 
 import logging
+import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from bridges.base import Bridge, BridgeCrashed
@@ -67,31 +98,65 @@ CRASH_REPLY = (
 )
 RESTART_REPLY = "pi-rpc bridge: restarted the Pi process for this doc."
 
+DEFAULT_POLL_INTERVAL_SECONDS = 1.5
+
 
 @dataclass
 class _DocState:
     since_id: str | None = None
     paused: bool = False
+    # Per-doc stop signal: set either by that doc's own worker thread (on a
+    # stop_listening line addressed to us) or by stop_all() during shutdown.
+    # Never touched by any *other* doc's thread.
+    stop_event: threading.Event = field(default_factory=threading.Event)
+    thread: threading.Thread | None = None
 
 
 class PiBridgeDaemon:
-    def __init__(self, hub: HubClient, bridge: Bridge, agent_id: str):
+    def __init__(
+        self,
+        hub: HubClient,
+        bridge: Bridge,
+        agent_id: str,
+        poll_interval_seconds: float = DEFAULT_POLL_INTERVAL_SECONDS,
+    ):
         self._hub = hub
         self._bridge = bridge
         self._agent_id = agent_id
+        self._poll_interval_seconds = poll_interval_seconds
         self._docs: dict[str, _DocState] = {}
         self._watched_groups: set[str] = set()
+        # Guards self._docs: the main thread reads/writes it from watch_doc
+        # (discovery) while any doc's own worker thread may concurrently pop
+        # its own entry out of it (stop_listening, in _handle_line). A plain
+        # dict's individual ops are atomic under the GIL, but the
+        # check-then-insert in watch_doc and the discovery loop's use of this
+        # dict are not, hence the lock. self._watched_groups is only ever
+        # touched by the main thread (discovery), so it needs no lock.
+        self._lock = threading.Lock()
 
     def watch_doc(self, doc: str) -> None:
-        if doc not in self._docs:
-            self._hub.listen(doc, self._agent_id)
-            self._docs[doc] = _DocState()
+        with self._lock:
+            if doc in self._docs:
+                return
+        self._hub.listen(doc, self._agent_id)
+        doc_state = _DocState()
+        with self._lock:
+            self._docs[doc] = doc_state
+        thread = threading.Thread(
+            target=self._run_doc_worker,
+            args=(doc, doc_state),
+            name=f"pi-bridge-doc:{doc}",
+            daemon=True,
+        )
+        doc_state.thread = thread
+        thread.start()
 
     def watch_group(self, group: str) -> None:
         # Registers as a group listener (so a human watching listeners.json
         # can see this bridge is active) and picks up every doc currently in
         # the group. New docs joining later are picked up by re-polling
-        # GET /api/docs?group= every poll_once() cycle instead of tailing
+        # GET /api/docs?group= every discovery cycle instead of tailing
         # the group's own events.jsonl -- the latter would mean reading a
         # file under INTERACTIVE_DOCS_DATA directly, which this bridge
         # deliberately never does (HTTP API only, per the grill-me session's
@@ -122,11 +187,39 @@ class PiBridgeDaemon:
             self.watch_group(group)
 
     def poll_once(self, require_marker: bool = True) -> None:
+        # Main-thread side of the loop: discovery only. A doc's own comment
+        # catch-up/land/feed/reply handling runs continuously on that doc's
+        # own worker thread (started by watch_doc, looping in
+        # _run_doc_worker below) -- it is no longer driven from here, so
+        # that one doc's slow `pi` reply can never delay this method, or any
+        # other doc's thread, from running.
         self.refresh_watched_groups(require_marker)
-        for doc, doc_state in list(self._docs.items()):
-            self._poll_doc(doc, doc_state)
 
-    def _poll_doc(self, doc: str, doc_state: _DocState) -> None:
+    def _run_doc_worker(self, doc: str, doc_state: _DocState) -> None:
+        # One doc's entire poll/land/feed/reply loop, isolated in its own
+        # thread: an unhandled exception here is caught and logged so it
+        # never propagates to any other doc's thread or to the main
+        # (discovery) thread -- the same crash-isolation discipline the
+        # single shared loop used to provide via poll_once's per-doc
+        # try/except, now at thread granularity instead.
+        while not doc_state.stop_event.is_set():
+            try:
+                keep_going = self._poll_doc(doc, doc_state)
+            except Exception:
+                logger.exception(
+                    "doc %s: unhandled error in worker thread poll cycle, will retry next cycle",
+                    doc,
+                )
+                keep_going = True
+            if not keep_going:
+                return
+            doc_state.stop_event.wait(self._poll_interval_seconds)
+
+    def _poll_doc(self, doc: str, doc_state: _DocState) -> bool:
+        """Runs one catch-up+handle cycle for `doc`. Returns False once this
+        doc's watch has been dropped (a stop_listening line addressed to us
+        was among the lines just handled), signalling the caller to stop
+        looping; True otherwise."""
         try:
             lines = self._hub.poll_comments(doc, since_id=doc_state.since_id)
         except UnknownSinceId:
@@ -134,19 +227,27 @@ class PiBridgeDaemon:
             doc_state.since_id = None
             lines = self._hub.poll_comments(doc, since_id=None)
 
+        keep_going = True
         for line in lines:
-            self._handle_line(doc, doc_state, line)
+            if not self._handle_line(doc, doc_state, line):
+                keep_going = False
             doc_state.since_id = line["id"]
+        return keep_going
 
-    def _handle_line(self, doc: str, doc_state: _DocState, line: dict[str, Any]) -> None:
+    def _handle_line(self, doc: str, doc_state: _DocState, line: dict[str, Any]) -> bool:
+        """Returns False if this line was a stop_listening addressed to us
+        (the doc's watch has been dropped); True otherwise."""
         if line.get("type") == "stop_listening":
             if line.get("agent_id") == self._agent_id:
                 logger.info("doc %s: stop_listening for %s, dropping watch", doc, self._agent_id)
-                self._docs.pop(doc, None)
-            return
+                with self._lock:
+                    self._docs.pop(doc, None)
+                doc_state.stop_event.set()
+                return False
+            return True
 
         if "text" not in line or not line.get("section_id"):
-            return  # a control line this bridge has no opinion on (tag_request, task_done, ...)
+            return True  # a control line this bridge has no opinion on (tag_request, task_done, ...)
 
         section_id = line["section_id"]
         text = line["text"] or ""
@@ -158,17 +259,17 @@ class PiBridgeDaemon:
             # A hub-API failure here (e.g. httpx.HTTPStatusError from a 404
             # on POST /api/comment/land) must stay scoped to this one doc's
             # line, same isolation discipline as BridgeCrashed below -- it
-            # must never propagate out of _poll_doc/poll_once and take down
-            # every other doc this daemon is serving.
+            # must never propagate out of _poll_doc/_run_doc_worker and take
+            # down this doc's own thread, let alone any other doc's.
             logger.error("doc %s: comment/land failed for comment %s: %s", doc, comment_id, e)
-            return
+            return True
 
         if doc_state.paused:
             if RESTART_KEYWORD in text.lower():
                 self._bridge.restart(doc)
                 doc_state.paused = False
                 self._hub.reply(doc, section_id, RESTART_REPLY, self._agent_id)
-            return
+            return True
 
         try:
             reply_text = self._bridge.send(doc, text)
@@ -176,16 +277,33 @@ class PiBridgeDaemon:
             doc_state.paused = True
             logger.error("doc %s: pi process crashed: %s", doc, e)
             self._hub.reply(doc, section_id, CRASH_REPLY, self._agent_id)
-            return
+            return True
 
         self._hub.reply(doc, section_id, reply_text, self._agent_id)
+        return True
+
+    def stop_all(self, timeout: float | None = 2.0) -> None:
+        """Signals every currently-running doc worker thread to stop after
+        its current cycle and waits for them to exit. Not part of the
+        externally-observed per-doc behavior (no stop_listening line is
+        posted) -- just this process's own clean shutdown/test-teardown
+        path; production shutdown today is still "kill the process", same
+        as before this change."""
+        with self._lock:
+            doc_states = list(self._docs.values())
+        for doc_state in doc_states:
+            doc_state.stop_event.set()
+        for doc_state in doc_states:
+            if doc_state.thread is not None:
+                doc_state.thread.join(timeout=timeout)
 
     def run_forever(
         self,
         require_marker: bool = True,
-        poll_interval_seconds: float = 1.5,
+        poll_interval_seconds: float = DEFAULT_POLL_INTERVAL_SECONDS,
         max_iterations: int | None = None,
     ) -> None:
+        self._poll_interval_seconds = poll_interval_seconds
         iterations = 0
         while max_iterations is None or iterations < max_iterations:
             self.poll_once(require_marker=require_marker)

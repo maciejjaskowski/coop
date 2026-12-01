@@ -107,11 +107,32 @@ watched doc's comment-catch-up endpoint on a plain sleep loop (no push
 mechanism exists, same as every other coop reader — ADR 0012). Nothing new
 exists on the hub side for any of this.
 
+Group discovery and a doc's own comment polling are two separate loops,
+not one: a single discovery loop resolves which groups and docs the daemon
+should be watching, while each doc's own catch-up-land-feed-reply cycle
+runs independently on that doc's own worker thread, started the first time
+discovery sees that doc. This split exists because Pi's own reply time is
+unbounded and entirely out of this project's control — an arbitrarily slow
+reply on one doc must delay only that one doc, never the discovery loop or
+any other doc's own thread. No new queue sits between discovery and a
+doc's thread: the hub's own
+catch-up cursor (`since_id`, backed by `comments.jsonl`, ADR 0029) is
+already a durable, ordered, per-doc queue, so a doc's thread starting
+fresh, or recovering from an unknown cursor, simply replays from that same
+endpoint discovery itself reads from — one more in-process queue would
+just be a second, non-durable copy of the same ordering guarantee. Crash
+isolation (described a few paragraphs below) and the never-unwatch-on-a-
+passing-condition discipline this section describes both apply at this
+same per-doc-thread granularity now, unchanged from how they applied to a
+single shared loop's per-doc bookkeeping before: a thread, once started,
+keeps running until that doc's own stop-listening line ends it, same as a
+doc's own dict entry used to persist until the same line removed it.
+
 Which groups it watches is discovered on its own, not named up front: each
-poll cycle, the daemon resolves the hub's current group listing and starts
-watching any group not already watched that currently qualifies. Whether a
-group qualifies is a single on/off choice the operator sets for the whole
-daemon:
+discovery cycle, the daemon resolves the hub's current group listing and
+starts watching any group not already watched that currently qualifies.
+Whether a group qualifies is a single on/off choice the operator sets for
+the whole daemon:
 
 - the default, safer choice watches only a group whose name begins with a
   reserved prefix, so an operator opts specific groups in one at a time by
@@ -207,6 +228,10 @@ session's answer — started and stopped by hand.
   to start at all — pauses only that one doc's bridge session, not the
   daemon process — other watched docs keep working, and the paused doc
   recovers with a plain comment, no process restart required.
+- One doc's own worker thread running an unbounded-length Pi reply never
+  delays discovery or any other doc's own catch-up-land-feed-reply cycle —
+  this is what makes the daemon able to serve many docs well even when one
+  of them is mid-conversation with Pi for a long stretch.
 - If a human doesn't also tell Claude Code's own SKILL.md loop to stop
   listening on a `pi-dev` doc, both it and this bridge would react to the
   same comment — this decision's implementation does not prevent that;
