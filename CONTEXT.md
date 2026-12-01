@@ -11,7 +11,7 @@ structured documents through comments, replies, and live-rendered content.
 A single document hosted by the hub, backed by its own `state.json`,
 `comments.jsonl`, `listeners.json`, and `doc.html`, addressed by a slug. Also
 called a "thread" from the owner's perspective (the UI for the discussion
-between human and agent).
+between owner and agent).
 _Avoid_: Conversation (ambiguous with a section's comment thread), page.
 
 **Section**:
@@ -20,22 +20,26 @@ its own conversation with the agent and carries its own comments, replies,
 tags, and status.
 _Avoid_: Topic, block.
 
-**Item**:
+**Item** _(removed in rework — see `agents/prd.md` §4.2.1)_:
 A nested unit inside a section (or inside another item), at any depth, used
 when a section is really a list of discrete things (options, risks,
 candidates) that each deserve their own comment thread. Items share the
 section's stable-id addressing scheme and can themselves be commented on.
+Kept here as a historical definition; `agents/ui-inventory.md` documents the
+current (pre-rework) implementation being retired.
 _Avoid_: Sub-section, node.
 
-**Tab**:
+**Tab** _(removed in rework — see `agents/prd.md` §4.2.1)_:
 One of a section's mutually-exclusive view panes (e.g. Design /
 Implementation / Review), for a design -> implementation -> review workflow
 the user keeps revisiting past the initial draft. Only one tab is active at a
 time per section (tracked per-section, so switching one section's tab never
-affects another's), and tabs don't nest.
+affects another's), and tabs don't nest. Kept here as a historical
+definition; `agents/ui-inventory.md` documents the current (pre-rework)
+implementation being retired.
 _Avoid_: Pane (a candidate name rejected in favor of "Tab"), sub-section.
 
-**Subthread**:
+**Subthread** _(removed in rework — see `agents/prd.md` §4.2.1)_:
 A nested item (own `items`-array entry, own comment thread), behaving like
 any other conversation. It can be started blank, or in response to a
 specific comment — when started that way, it carries that comment's
@@ -44,7 +48,9 @@ field itself (only SKILL.md's subthread-creation instructions do, when the
 browser's request carries a `parent_comment_id`); it only renders a small
 "↩ from comment" backlink badge next to the item's title when the field is
 present, without resolving/showing the original comment's text, so the
-reader can tell the item didn't start from a blank slate.
+reader can tell the item didn't start from a blank slate. Kept here as a
+historical definition; `agents/ui-inventory.md` documents the current
+(pre-rework) implementation being retired.
 _Avoid_: Nested comment, reply chain.
 
 **Id**:
@@ -110,11 +116,11 @@ started, queued, in progress, or finished.
 _Avoid_: Task status, progress.
 
 **Tag**:
-A free-text label on a top-level topic (e.g. "done," "waiting for reply"),
-added or removed by the human or the agent. The owner's `POST /api/tags`
+A free-text label on a top-level section (e.g. "done," "waiting for reply"),
+added or removed by the owner or the agent. The owner's `POST /api/tags`
 only queues a request; the agent is the one that actually writes the change
 to `state.json`. Renders alongside agreement/work status but must stay
-visually distinct from them; the hub's home page counts topics per tag.
+visually distinct from them; the hub's home page counts sections per tag.
 _Avoid_: Label (used informally but "tag" is the system's own term), status
 (tags are not the two status indicators above).
 
@@ -136,7 +142,7 @@ _Avoid_: Publish, share.
 
 **Agent**:
 A Claude Code session participating in a doc's conversation. Distinct from
-the human owner.
+the owner.
 _Avoid_: Session (acceptable informally, but "agent" is the role-level term
 used in listener/listening language), bot, assistant.
 
