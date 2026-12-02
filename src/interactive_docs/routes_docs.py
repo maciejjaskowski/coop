@@ -110,18 +110,24 @@ def get_agents_md(request: Request):
 
 @router.get("/archive")
 def archive_page():
-    return FileResponse(storage.CODE_DIR / "archive.html")
+    html = (storage.CODE_DIR / "archive.html").read_text(encoding="utf-8")
+    html = html.replace("{{SENSITIVE_MODE}}", "1" if storage.SENSITIVE else "0")
+    return HTMLResponse(html)
 
 
 @router.get("/archive.html")
 def archive_page_html():
-    return FileResponse(storage.CODE_DIR / "archive.html")
+    html = (storage.CODE_DIR / "archive.html").read_text(encoding="utf-8")
+    html = html.replace("{{SENSITIVE_MODE}}", "1" if storage.SENSITIVE else "0")
+    return HTMLResponse(html)
 
 
 @router.get("/")
 @router.get("/index.html")
 def index_page():
-    return FileResponse(storage.CODE_DIR / "index.html")
+    html = (storage.CODE_DIR / "index.html").read_text(encoding="utf-8")
+    html = html.replace("{{SENSITIVE_MODE}}", "1" if storage.SENSITIVE else "0")
+    return HTMLResponse(html)
 
 
 @router.get("/api/state")
@@ -312,7 +318,7 @@ def serve_doc_html(slug: str):
         return JSONResponse(status_code=404, content={"error": "not found"})
     template_html = (storage.TEMPLATE_DIR / "doc.html").read_text(encoding="utf-8")
     title = state.title or slug
-    doc_html = template_html.replace("{{DOC_SLUG}}", slug).replace("{{DOC_TITLE}}", title)
+    doc_html = template_html.replace("{{DOC_SLUG}}", slug).replace("{{DOC_TITLE}}", title).replace("{{SENSITIVE_MODE}}", "1" if storage.SENSITIVE else "0")
     return HTMLResponse(doc_html)
 
 

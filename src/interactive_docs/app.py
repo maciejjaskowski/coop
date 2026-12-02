@@ -105,6 +105,28 @@ from interactive_docs import (
 app = FastAPI()
 
 
+# Sensitive-information middleware (see INTERACTIVE_DOCS_SENSITIVE env var):
+# when the hub carries sensitive content, API responses and served doc assets
+# (attachments/uploads) get Cache-Control: no-store so browsers and proxies
+# never persist them to disk. HTML shell pages (index, archive, doc.html,
+# _template/*) are excluded -- they carry no doc content themselves.
+@app.middleware("http")
+async def sensitive_cache_control(request: Request, call_next):
+    response = await call_next(request)
+    if not storage.SENSITIVE:
+        return response
+    path = request.url.path
+    if path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    elif (
+        path not in ("/", "/index.html", "/archive.html", "/archive")
+        and not path.startswith("/_template/")
+        and not path.endswith("/doc.html")
+    ):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.exception_handler(StarletteHTTPException)
 async def _http_exception_handler(request: Request, exc: StarletteHTTPException):
     # An unmatched path/method (e.g. an unknown POST route) hits Starlette's

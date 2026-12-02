@@ -96,6 +96,7 @@ class Config(BaseModel):
     port: int = 7010
     data_dir: Path = CODE_DIR
     otel_metrics_url: str | None = None
+    sensitive: bool = True
 
 
 def _load_config() -> Config:
@@ -103,12 +104,14 @@ def _load_config() -> Config:
         port=int(os.environ.get("INTERACTIVE_DOCS_PORT", "7010")),
         data_dir=Path(os.environ.get("INTERACTIVE_DOCS_DATA", str(CODE_DIR))).expanduser().resolve(),
         otel_metrics_url=os.environ.get("INTERACTIVE_DOCS_OTEL_METRICS_URL") or None,
+        sensitive=os.environ.get("INTERACTIVE_DOCS_SENSITIVE", "1") != "0",
     )
 
 
 _config = _load_config()
 PORT = _config.port
 DATA_DIR = _config.data_dir
+SENSITIVE = _config.sensitive
 
 
 # NFKD alone doesn't help Polish "ł"/"Ł" -- it has no compatibility

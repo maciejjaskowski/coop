@@ -29,7 +29,9 @@ def test_doc_html_is_served_live_with_placeholders_substituted(client, data_dir)
     assert "{{DOC_SLUG}}" not in page.text
     assert "My New Doc" in page.text
     assert slug in page.text
-    expected = TEMPLATE_SOURCE.replace("{{DOC_TITLE}}", "My New Doc").replace("{{DOC_SLUG}}", slug)
+    from interactive_docs import storage
+    sensitive_val = "1" if storage.SENSITIVE else "0"
+    expected = TEMPLATE_SOURCE.replace("{{DOC_TITLE}}", "My New Doc").replace("{{DOC_SLUG}}", slug).replace("{{SENSITIVE_MODE}}", sensitive_val)
     assert page.text == expected
 
 

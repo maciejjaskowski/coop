@@ -10,6 +10,7 @@
   <div id="left-pane" class="w-96 shrink-0 border-r border-slate-200 overflow-y-auto px-6 py-10 transition-all duration-150">
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-2xl font-bold">Interactive docs</h1>
+      <span id="sensitive-badge" class="hidden text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">Sensitive information</span>
       <div class="flex items-center gap-3">
         <a href="/api/instructions" target="_blank" class="text-xs text-slate-400 hover:text-indigo-600">New agent? Get protocol →</a>
         <button type="button" id="add-group-btn" class="text-xs text-slate-400 hover:text-indigo-600">+ Add group</button>
@@ -38,6 +39,9 @@
   </div>
 </div>
 <script>
+const SENSITIVE_MODE = "{{SENSITIVE_MODE}}" === "1";
+if (SENSITIVE_MODE) document.getElementById("sensitive-badge").classList.remove("hidden");
+
 function docCardHtml(d) {
   const listeners = d.listeners || [];
   const listenersLine = listeners.length === 0 ? "" : `
