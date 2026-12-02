@@ -176,6 +176,12 @@ error, until a request actually fails.
 
 ### 4.1 Sections, items (nesting)
 
+**Not carried forward:** sections become the only addressable unit in the
+rework — no nested items/subthreads (see CONTEXT.md's Item and Subthread
+entries, both marked removed-in-rework, and `agents/prd.md` §4.2.1). The
+nesting behavior documented below is for reference only, since it's still
+live in `_template/doc.html`.
+
 - `sectionHtml(s)` / `itemHtml(i)` render a section/item as the same shape
   recursively (`i.items` can nest to any depth) — both read/write the same
   `state.json` shape: `{id, title, html, comments[], replies[], history[],
@@ -187,6 +193,11 @@ error, until a request actually fails.
   summary only, not wired to any app-level shortcut).
 
 ### 4.2 Tabs
+
+**Not carried forward:** tabs are removed in the rework (see CONTEXT.md's
+Tab entry, marked removed-in-rework, and `agents/prd.md` §4.2.1's
+terminology note). Documented below for reference since the current
+implementation still exists in `_template/doc.html`.
 
 - `sectionTabBar(s)` / `activePane(s)` / `selectSectionTab()`. A section
   opts in by carrying `s.tabs = [{id, title, items?, html, ...}]` in
@@ -203,6 +214,10 @@ error, until a request actually fails.
   tablist semantics).
 
 ### 4.3 Subthreads
+
+**Not carried forward:** subthreads are removed in the rework (see §4.1's
+note above). Documented below for reference since the current
+implementation still exists in `_template/doc.html`.
 
 - `newSubthreadForm(target)` / `submitNewSubthread()`; posts
   `POST /api/comment {doc, section_id: target.id, text, new_item_title,
@@ -234,6 +249,30 @@ error, until a request actually fails.
   narrow/normal/wide, click-to-cycle button, no direct drag-resize).
   `COLUMN_WIDTH_SPEC` sets `flex-grow`/`flex-basis`/`min-width` inline per
   level (`narrow` 16rem, `normal` 22rem, `wide` 34rem floor).
+- Full column-management control surface, independent of drag-and-drop and
+  of the width cycle above:
+  - **Add column**: two always-visible buttons flanking the whole row
+    (`#add-column-left`/`#add-column-right`) call `addColumn("left"|"right")`
+    — `prompt()`s for a name, then unshifts/pushes the new column id into
+    `layoutState.columns`. Deliberately two edge buttons rather than a
+    per-column insert-here control, since a drag can already move any
+    section next to any column.
+  - **Collapse toggle** (◂/▸ button, `.column-collapse-toggle` →
+    `toggleColumnCollapse(colId)`): flips `layoutState.collapsed[colId]`
+    and re-renders. Independent of `cycleColumnWidth()` — collapsing and
+    un-collapsing a column leaves its stored width untouched, so it's
+    restored exactly as it was.
+  - **Remove column** (`.column-remove` → `removeColumn(colId)`): refuses
+    to remove the last remaining column; otherwise reassigns every section
+    in `layoutState.assignment` pointing at `colId` to the first other
+    column found (not necessarily `"main"` — just whichever column happens
+    to come first), then deletes the column's `collapsed`/`titles`/`widths`
+    entries and drops it from `layoutState.columns`.
+  - **Empty-column placeholder**: `renderSectionsInto()` appends a
+    `.column-empty-hint` div ("Drop a section here", dashed border) into any
+    column with zero sections, removing it again once a section lands —
+    keeps an empty column a visible, droppable target instead of looking
+    broken or disappearing.
 - An unassigned section always falls back to the `"main"` column
   specifically (not `columns[0]`) to avoid silently orphaning sections when
   a new column is unshifted to the front.
@@ -285,7 +324,13 @@ error, until a request actually fails.
 - Unread "NEW" badge on a reply: driven by `unreadReplyIds` (a `Set`
   rebuilt every poll from `state._unread_reply_ids`, a response-only field
   — viewing the page is literally what clears it server-side, see ADR
-  0018). This is a one-time badge, not a persistent counter — see §11.
+  0018). This is a one-time badge, not a persistent counter — see §11, which
+  also covers the confirmed rework change to this clearing behavior.
+- The hardcoded Polish "wysłano, czeka na odczytanie" string here, the tag
+  editor's "zapisywanie…" (§9), and other ad-hoc EN/PL mixing throughout the
+  UI chrome (e.g. "+ Dodaj notatkę" sitting next to "+ Add shared note") is
+  exactly what `agents/prd.md`'s new i18n requirement (an extensible EN+PL
+  translation layer for UI chrome) replaces.
 - Keyboard: `Ctrl`/`Cmd`+`Enter` submits. No "edit last comment",
   no "jump to next unread", no navigation between comments.
 - Responsiveness: comment submission does its optimistic local render
@@ -393,11 +438,14 @@ error, until a request actually fails.
 - Clicking a button calls `triggerAction()` → `postCommentText()` — the
   **exact same function and optimistic-echo path** a hand-typed comment
   uses, just with the action's canned `text`.
-- Only a `scope==="doc"` action shows a "↑promote" link
-  (`promoteAction()` → `POST /api/actions/promote`); every action
-  regardless of scope shows an "✎edit" link (`editAction()`), which always
-  writes a new doc-scoped override (never mutates the shared
-  template/group original).
+- **Removed in rework:** promotion (`scope==="doc"` action showing a
+  "↑promote" link, `promoteAction()` → `POST /api/actions/promote`) is
+  dropped — actions become globally available by default, no promote step.
+  See CONTEXT.md's "Promote (an action)" entry for the retired mechanism and
+  `agents/prd.md` §4.2.7 for the new global-by-default behavior.
+- Every action, regardless of scope, shows an "✎edit" link
+  (`editAction()`), which always writes a new doc-scoped override (never
+  mutates the shared template/group original).
 - `actionFormHtml()` is one inline form shared by both "new" and "edit"
   flows, gated by module-level `openActionForm = {targetId, action|null}`
   (at most one open across the whole doc at a time); includes a live
@@ -427,6 +475,14 @@ error, until a request actually fails.
 - Home page's dot indicator: `d.has_unread` from `GET /api/docs`, a
   separate boolean the server computes per doc, not derived from this
   page's own `unreadReplyIds`.
+- **Confirmed rework requirement** (`agents/prd.md` §4.2.8): the unread
+  badge must clear only when the owner focuses that specific section's
+  comment-box textarea — not merely by the page being polled or opened
+  (today's behavior, described above). This moves "read" tracking from
+  doc-level (today, calling `GET /api/state` itself clears everything) to
+  section-level, and needs a new client→server signal keyed to a focus
+  event — a real implementation cost, not just a wording change from
+  today's near-zero-cost "loading the page clears it" semantics.
 - Keyboard: none.
 
 ## 12. Page stability while the owner is mid-interaction

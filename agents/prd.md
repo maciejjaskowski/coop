@@ -81,21 +81,30 @@ OTel backend provisioning.
 Docs can optionally be organized into named groups — useful when
 several threads belong to the same larger effort. 
 
-The home page's thread
-list clusters docs by group, with the most
-recently active group rising to the top. 
+The home page's thread list clusters docs by group. Docs are sorted
+most-recent-first; a group's own position in the list is then the position
+of the earliest (i.e. most recently active) doc it contains — so a group
+only rises to the top when one of its member docs becomes the most recently
+active doc overall.
 
 An agent watching a whole group is
 notified whenever a new doc is added to that group or an existing
 one is archived, so it does not need to be told about each one individually.
+
+> **Known gap, not addressed by this revision:** the agent-notification list
+> above should also cover a doc being *un*archived, and a doc moving into or
+> out of a group — today only new-doc and archive trigger a notification,
+> and moving a doc between groups isn't even possible yet. Both are real
+> missing backend features; flagged here for whoever picks up backend work
+> next, not specified further in this document.
 
 ### 4.1.2 A home page listing all active threads
 
 The owner lands on a single hub page that lists every ongoing thread. Each thread shows:
 * its name
 * whether it has unread replies
-* how many topics carry each of the tags done / in progress / waiting for a reply (the free-text tag counts)
-* a second row counting how many sections/items are at each fixed work status — not started / queued / in progress / finished (the agent-set work-status counts)
+* how many sections carry each of the tags done / in progress / waiting for a reply (the free-text tag counts)
+* a second row counting how many sections are at each fixed work status — not started / queued / in progress / finished (the agent-set work-status counts)
 * which agents are currently watching it
 * a button to archive it. 
 
@@ -114,37 +123,55 @@ position within an open thread is remembered per thread as well, so
 returning to one doesn't dump the owner back at the top.
 
 From this page the owner can start a brand new thread by giving it a
-title (and, optionally, placing it into a group).
+title (and, optionally, placing it into a group). If creation fails — for
+example a blank or duplicate title — an inline error appears directly under
+the "New thread" form itself, rather than being silently dropped or
+requiring the owner to guess what went wrong.
 
 ### 4.2 Thread page
-A thread is the UI for human for the discussion between human and AI.
+A thread is the UI for the owner, for the discussion between the owner and
+the AI agent.
 
 ### 4.2.1 Thread organization
-Each thread is organized into sections.
-Each section is an independent conversation with AI agent.
-Each section can contain multiple subthreads. A subthread can be started
-blank, or in response to a specific comment — when started that way, it
-carries a visible backlink badge signalling that origin. Otherwise a
-subthread behaves like any conversation.
+Each thread is organized into sections. Each section is an independent
+conversation with the AI agent, and is the only addressable unit of a
+thread's content.
 
-A section can also be split into tabs — mutually exclusive views such as
-Design / Implementation / Review — for a topic the owner keeps revisiting
-past its initial draft. Only one tab is shown at a time, switching tabs on
-one section never affects any other section, and the choice of which tab is
-showing is remembered per section.
+> **Terminology note:** three similarly-named concepts exist at different
+> levels and are easy to conflate: a **Group** controls which *docs* belong
+> together (§4.1.1); a **Column** controls where a *section* sits within one
+> doc's own layout (below); a **Tab** controlled which *pane within one
+> section* was visible (removed, see below). They don't nest into each
+> other, and the distinction still matters when reading CONTEXT.md and
+> `agents/ui-inventory.md`, even though tabs themselves are going away.
+
+**Removed in rework:** sections used to be able to contain nested
+subthreads (independently-addressable sub-conversations, optionally started
+in response to a specific comment) and to be split into tabs — mutually
+exclusive views such as Design / Implementation / Review. Both are dropped:
+sections become the only addressable unit, with no nesting and no per-
+section panes. See CONTEXT.md's Item/Subthread/Tab entries (all marked
+removed-in-rework) and `agents/ui-inventory.md` §4.1–§4.3 for the retired
+behavior. A possible future replacement for subthreads is a fuzzier,
+not-yet-specified idea: letting the owner select text and ask the agent to
+act on it directly (e.g. "extract this to a separate section") — out of
+scope for now, noted here only so it isn't lost.
 
 The owner can also freely arrange sections into side-by-side columns on the
 page — for example to separate "in progress" work from "done" work, or to
 group sections by theme. Sections can be dragged between columns or
-reordered within one, columns can be added, renamed, resized, collapsed to a
-narrow strip, or removed, and this arrangement is remembered the next time
-the owner opens the thread. This arrangement is purely a personal way of
-viewing the thread; it doesn't change the thread's actual content and isn't
-seen by the agent.
+reordered within one, and columns can be added, renamed, or removed. A
+column's width and its collapsed-to-a-narrow-strip state are two
+independent controls, not variants of one another: cycling a column's width
+(narrow/normal/wide) doesn't affect whether it's collapsed, and collapsing
+or un-collapsing a column preserves whatever width it had before. This
+arrangement is remembered the next time the owner opens the thread, and is
+purely a personal way of viewing the thread; it doesn't change the thread's
+actual content and isn't seen by the agent.
 
 ### 4.2.2 Commenting process
 
-The human writes a
+The owner writes a
 comment under the relevant section, and it appears immediately as "wysłano,
 czeka na odczytanie" (the optimistic, or pending, echo of the comment). Once the agent picks it up, it confirms it and the "wysłano, czeka na odczytanie" note disappears.
 
@@ -155,9 +182,12 @@ The agent, in turn, reacts to the comment:
 
 Comments and replies appear together in one running conversation per
 section, newest first, with the box for writing a new comment sitting right
-above that conversation next to the latest message.
+above that conversation next to the latest message. Every comment and reply
+is given a timestamp by the server at the moment it's recorded — never left
+blank, never set by the browser — so sorting newest-first never needs a
+separate tie-break rule for a missing timestamp.
 
-The human can add a new section directly from the page itself, by
+The owner can add a new section directly from the page itself, by
 using a simple "add" control, giving it a title, and letting the agent pick
 it up from there. 
 
@@ -183,7 +213,7 @@ restore or revert a section to an earlier state.
 
 ### 4.2.5 Tracking the status of a discussion and of the work itself
 
-Each section (or item) can carry two independent status indicators, shown
+Each section can carry two independent status indicators, shown
 as small colored labels:
 
 - Whether the owner and the agent currently **agree** on what to do, are
@@ -200,20 +230,23 @@ Where relevant, a section can also show a small block of supporting
 information about who is doing the work, what the task is, how it was
 verified, and a short report of the outcome.
 
-An agent can also flag a specific section or item as waiting on the owner's
+An agent can also flag a specific section as waiting on the owner's
 input, with an optional short note about what it's waiting for. This shows
-up as a distinct marker in the thread's table of contents until the owner
-explicitly clears it — it does not clear itself just by the owner reading
-the thread, since reading something is not the same as having answered it.
+up as a distinct marker in the thread's table of contents until it is
+cleared — either explicitly by the owner, or automatically the next time
+the agent posts a plain reply on that section (an agent speaking up again
+implicitly answers "what are we waiting on"). It does not clear itself just
+by the owner reading the thread, since reading something is not the same as
+having answered it.
 
 ### 4.2.6 Labeling conversations with tags
 
-The human (or the agent) can attach free-text labels to a top-level topic —
+The owner (or the agent) can attach free-text labels to a top-level section —
 for example "done," "in progress," or "waiting for reply" are suggested as
 quick options, but any custom label can be typed in. Unlike the agreement/
 status indicators above, tags are meant to be added and changed casually by
 either side at any time, the way a sticky note would be. The hub's home page
-shows a running count of how many topics carry each of the tags, so
+shows a running count of how many sections carry each of the tags, so
 the owner can see the overall state of their work at a glance.
 
 ### 4.2.7 Actions
@@ -222,17 +255,21 @@ Instead of typing out common responses every time, a section can offer a row
 of small actions (quick-reply buttons) with pre-written comments — for
 example "looks good," "needs changes," or "done" — that post that comment
 with a single click. These actions can be customized: new ones can be added
-with their own label and text, existing ones can be edited directly on the
-page (with a live preview of how the text will render), and an action
-created for one specific doc can be "promoted" so that every doc in the same
-group gets access to it too.
+with their own label and text, and existing ones can be edited directly on
+the page (with a live preview of how the text will render). Actions are
+always available globally, across every doc — the previous per-doc
+"promote to this doc's group" step is removed. *(A way to search/filter
+actions, now that they're always global, is planned for a future revision;
+not yet specified.)*
 
 ### 4.2.8 Unread tracking
 
-Replies the owner hasn't seen yet are marked with a "NEW" badge the first
-time the thread is opened after they arrive, and then the badge clears
-on its own. The home page shows a
-simple unread indicator on any thread that has something new waiting.
+Replies the owner hasn't seen yet are marked with a "NEW" badge, scoped to
+the specific section the reply belongs to. The badge for a given section
+clears only when the owner focuses that section's own comment box — not
+simply by opening the thread or by a background poll tick. The home page
+shows a simple unread indicator on any thread that has something new
+waiting.
 
 ### 4.2.9 Starting a new doc with sensible defaults
 
@@ -305,7 +342,7 @@ dismissed proposal does not keep reappearing.
 ### 4.2.14 Pasting a screenshot into what you're writing
 
 Anywhere the owner is writing something — a comment, a reply, a section, a
-private note — they can paste or drop in a screenshot and have it appear
+private note, or the shared note — they can paste or drop in a screenshot and have it appear
 inline with the text, the same way it would in a chat app. No separate
 upload step, no attaching a file alongside the message as a second thing:
 the image becomes part of the text itself, shown in place wherever it was
@@ -366,7 +403,30 @@ system by hand each time.
 
 
 
-### 4.4 Known, accepted limitations
+### 4.4 Accessibility & Keyboard Navigation
+
+This is a hard requirement, not a nice-to-have: every interactive control in
+the product must be operable from the keyboard alone. There must be
+navigation shortcuts for moving between sections/columns and for triggering
+each of the core actions, and these shortcuts must be remappable by the
+owner through a user-editable config file (an AeroSpace-style keymap), not
+hardcoded into the app. The exact keybinding set and the config file's
+format are implementation decisions left to `agents/ui-inventory.md` and the
+React rework's own design — not specified here.
+
+### 4.5 Internationalization (i18n)
+
+The product needs an extensible translation layer for its static UI chrome
+— labels, buttons, headings, and the like — not for free-text content the
+owner or the agent writes (comments, replies, section/note content, which
+stay exactly as typed). English and Polish are both supported at launch,
+and the owner's language choice is persisted in `localStorage`. Which
+translation library or approach to use is left to the implementer's
+judgment. This replaces today's ad-hoc, inconsistent mixing of English and
+Polish strings directly in the UI chrome (documented concretely in
+`agents/ui-inventory.md`).
+
+### 4.6 Known, accepted limitations
 
 This is a single-owner tool: it is meant to be used by one person at a time,
 with no login or access control, and is not designed for a wider team.
