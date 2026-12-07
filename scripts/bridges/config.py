@@ -13,6 +13,10 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+DEFAULT_HEARTBEAT_INTERVAL_SECONDS = 30.0
+
+LOGGER_NAME = "pi_bridge"
+
 # scripts/bridges/pi_skill_prompt.md, resolved relative to this file's own
 # location (not the process cwd) so the default works no matter where the
 # daemon is launched from.
@@ -36,6 +40,7 @@ class BridgeConfig:
     agent_id: str = "pi-rpc-bridge"
     pi_command: str = "pi"
     poll_interval_seconds: float = 1.5
+    heartbeat_interval_seconds: float = DEFAULT_HEARTBEAT_INTERVAL_SECONDS
     require_marker: bool = True
     pi_skill_prompt_path: Path | None = _DEFAULT_PI_SKILL_PROMPT_PATH
     cursor_file_path: Path | None = _DEFAULT_CURSOR_PATH
@@ -70,6 +75,7 @@ def load_config() -> BridgeConfig:
         agent_id=os.environ.get("PI_BRIDGE_AGENT_ID", "pi-rpc-bridge"),
         pi_command=os.environ.get("PI_BRIDGE_PI_COMMAND", "pi"),
         poll_interval_seconds=float(os.environ.get("PI_BRIDGE_POLL_INTERVAL", "1.5")),
+        heartbeat_interval_seconds=float(os.environ.get("PI_BRIDGE_HEARTBEAT_INTERVAL", DEFAULT_HEARTBEAT_INTERVAL_SECONDS)),
         require_marker=os.environ.get("PI_BRIDGE_REQUIRE_MARKER", "1") != "0",
         pi_skill_prompt_path=pi_skill_prompt_path,
         cursor_file_path=cursor_file_path,

@@ -5,7 +5,7 @@ through POST /api/comment/land, not a direct state.json edit.
 import json
 
 from interactive_docs.models import DocTarget
-from interactive_docs.storage import _load_doc_state, _write_doc_state
+from interactive_docs.storage import load_doc_state, write_doc_state
 
 
 def _post_comment(client, doc, section_id, text):
@@ -22,7 +22,7 @@ def test_land_appends_comment_and_bumps_version_by_one(client, doc, data_dir):
     _post_comment(client, doc, "general", "please review")
     comment_id = _comment_ids(data_dir, doc)[0]
 
-    state = _load_doc_state(doc)
+    state = load_doc_state(doc)
     start_version = state.version
 
     response = client.post(
@@ -31,7 +31,7 @@ def test_land_appends_comment_and_bumps_version_by_one(client, doc, data_dir):
     assert response.status_code == 200
     assert response.json() == {"ok": True, "id": comment_id}
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     assert reloaded.version == start_version + 1
     comments = reloaded.sections[0].comments
     assert len(comments) == 1
@@ -55,16 +55,16 @@ def test_land_targets_nested_item(client, doc, data_dir):
     _post_comment(client, doc, "general", "nested please")
     comment_id = _comment_ids(data_dir, doc)[0]
 
-    state = _load_doc_state(doc)
+    state = load_doc_state(doc)
     state.sections[0].items = [DocTarget(id="nested-item", title="Nested")]
-    _write_doc_state(doc, state)
+    write_doc_state(doc, state)
 
     response = client.post(
         "/api/comment/land", json={"doc": doc, "section_id": "nested-item", "comment_id": comment_id}
     )
     assert response.status_code == 200
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     nested = reloaded.sections[0].items[0]
     assert len(nested.comments) == 1
     assert nested.comments[0].id == comment_id
@@ -78,7 +78,7 @@ def test_land_twice_is_idempotent_no_op(client, doc, data_dir):
         "/api/comment/land", json={"doc": doc, "section_id": "general", "comment_id": comment_id}
     )
     assert first.status_code == 200
-    state_after_first = _load_doc_state(doc)
+    state_after_first = load_doc_state(doc)
     version_after_first = state_after_first.version
 
     second = client.post(
@@ -87,7 +87,7 @@ def test_land_twice_is_idempotent_no_op(client, doc, data_dir):
     assert second.status_code == 200
     assert second.json() == {"ok": True, "id": comment_id}
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     assert reloaded.version == version_after_first
     assert len(reloaded.sections[0].comments) == 1
 

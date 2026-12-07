@@ -1,0 +1,938 @@
+{
+ "n1-w1440-en": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 32,
+   "ch": 32
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Stop agent agent-00"
+   ]
+  ],
+  "nstops": 1,
+  "bar": {
+   "w": 39,
+   "h": 24,
+   "x": 1385,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Stop agent agent-00",
+  "hintContrast": null
+ },
+ "n1-w1440-pl": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 32,
+   "ch": 32
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-00"
+   ]
+  ],
+  "nstops": 1,
+  "bar": {
+   "w": 39,
+   "h": 24,
+   "x": 1385,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj agenta agent-00",
+  "hintContrast": null
+ },
+ "n1-w1280-en": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 32,
+   "ch": 32
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Stop agent agent-00"
+   ]
+  ],
+  "nstops": 1,
+  "bar": {
+   "w": 39,
+   "h": 24,
+   "x": 1225,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Stop agent agent-00",
+  "hintContrast": null
+ },
+ "n1-w1280-pl": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 32,
+   "ch": 32
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-00"
+   ]
+  ],
+  "nstops": 1,
+  "bar": {
+   "w": 39,
+   "h": 24,
+   "x": 1225,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj agenta agent-00",
+  "hintContrast": null
+ },
+ "n1-w768-en": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 52,
+   "ch": 52
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Stop agent agent-00"
+   ]
+  ],
+  "nstops": 1,
+  "bar": {
+   "w": 44,
+   "h": 44,
+   "x": 708,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Stop agent agent-00",
+  "hintContrast": null
+ },
+ "n1-w768-pl": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 52,
+   "ch": 52
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-00"
+   ]
+  ],
+  "nstops": 1,
+  "bar": {
+   "w": 44,
+   "h": 44,
+   "x": 708,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj agenta agent-00",
+  "hintContrast": null
+ },
+ "n1-w375-en": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 52,
+   "ch": 52
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Stop agent agent-00"
+   ]
+  ],
+  "nstops": 1,
+  "bar": {
+   "w": 44,
+   "h": 44,
+   "x": 315,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Stop agent agent-00",
+  "hintContrast": null
+ },
+ "n1-w375-pl": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 52,
+   "ch": 52
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-00"
+   ]
+  ],
+  "nstops": 1,
+  "bar": {
+   "w": 44,
+   "h": 44,
+   "x": 315,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj agenta agent-00",
+  "hintContrast": null
+ },
+ "n2-w1440-en": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 32,
+   "ch": 32
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Stop agent agent-00"
+   ],
+   [
+    24,
+    24,
+    "Stop agent agent-01"
+   ]
+  ],
+  "nstops": 2,
+  "bar": {
+   "w": 41,
+   "h": 24,
+   "x": 1383,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Stop all 2 agents",
+  "hintContrast": null
+ },
+ "n2-w1440-pl": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 32,
+   "ch": 32
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-00"
+   ],
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-01"
+   ]
+  ],
+  "nstops": 2,
+  "bar": {
+   "w": 41,
+   "h": 24,
+   "x": 1383,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj wszystkich agent\u00f3w (2)",
+  "hintContrast": null
+ },
+ "n2-w1280-en": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 32,
+   "ch": 32
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Stop agent agent-00"
+   ],
+   [
+    24,
+    24,
+    "Stop agent agent-01"
+   ]
+  ],
+  "nstops": 2,
+  "bar": {
+   "w": 41,
+   "h": 24,
+   "x": 1223,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Stop all 2 agents",
+  "hintContrast": null
+ },
+ "n2-w1280-pl": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 32,
+   "ch": 32
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-00"
+   ],
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-01"
+   ]
+  ],
+  "nstops": 2,
+  "bar": {
+   "w": 41,
+   "h": 24,
+   "x": 1223,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj wszystkich agent\u00f3w (2)",
+  "hintContrast": null
+ },
+ "n2-w768-en": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 52,
+   "ch": 52
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Stop agent agent-00"
+   ],
+   [
+    44,
+    44,
+    "Stop agent agent-01"
+   ]
+  ],
+  "nstops": 2,
+  "bar": {
+   "w": 44,
+   "h": 44,
+   "x": 708,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Stop all 2 agents",
+  "hintContrast": null
+ },
+ "n2-w768-pl": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 52,
+   "ch": 52
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-00"
+   ],
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-01"
+   ]
+  ],
+  "nstops": 2,
+  "bar": {
+   "w": 44,
+   "h": 44,
+   "x": 708,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj wszystkich agent\u00f3w (2)",
+  "hintContrast": null
+ },
+ "n2-w375-en": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 52,
+   "ch": 52
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Stop agent agent-00"
+   ],
+   [
+    44,
+    44,
+    "Stop agent agent-01"
+   ]
+  ],
+  "nstops": 2,
+  "bar": {
+   "w": 44,
+   "h": 44,
+   "x": 315,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Stop all 2 agents",
+  "hintContrast": null
+ },
+ "n2-w375-pl": {
+  "hintHidden": true,
+  "hintText": "",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 52,
+   "ch": 52
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-00"
+   ],
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-01"
+   ]
+  ],
+  "nstops": 2,
+  "bar": {
+   "w": 44,
+   "h": 44,
+   "x": 315,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj wszystkich agent\u00f3w (2)",
+  "hintContrast": null
+ },
+ "n20-w1440-en": {
+  "hintHidden": false,
+  "hintText": "Agents: 20. Scroll the list to see all.",
+  "hint": {
+   "w": 1152,
+   "h": 16,
+   "x": 272,
+   "y": 158,
+   "vis": true
+  },
+  "list": {
+   "sh": 60,
+   "ch": 56
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Stop agent agent-00"
+   ],
+   [
+    24,
+    24,
+    "Stop agent agent-01"
+   ],
+   [
+    24,
+    24,
+    "Stop agent agent-02"
+   ]
+  ],
+  "nstops": 20,
+  "bar": {
+   "w": 50,
+   "h": 24,
+   "x": 1374,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Stop all 20 agents",
+  "hintContrast": 7.24
+ },
+ "n20-w1440-pl": {
+  "hintHidden": false,
+  "hintText": "Agent\u00f3w: 20. Przewi\u0144 list\u0119, aby zobaczy\u0107 wszystkich.",
+  "hint": {
+   "w": 1152,
+   "h": 16,
+   "x": 272,
+   "y": 158,
+   "vis": true
+  },
+  "list": {
+   "sh": 60,
+   "ch": 56
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-00"
+   ],
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-01"
+   ],
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-02"
+   ]
+  ],
+  "nstops": 20,
+  "bar": {
+   "w": 50,
+   "h": 24,
+   "x": 1374,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj wszystkich agent\u00f3w (20)",
+  "hintContrast": 7.24
+ },
+ "n20-w1280-en": {
+  "hintHidden": false,
+  "hintText": "Agents: 20. Scroll the list to see all.",
+  "hint": {
+   "w": 992,
+   "h": 16,
+   "x": 272,
+   "y": 158,
+   "vis": true
+  },
+  "list": {
+   "sh": 88,
+   "ch": 56
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Stop agent agent-00"
+   ],
+   [
+    24,
+    24,
+    "Stop agent agent-01"
+   ],
+   [
+    24,
+    24,
+    "Stop agent agent-02"
+   ]
+  ],
+  "nstops": 20,
+  "bar": {
+   "w": 50,
+   "h": 24,
+   "x": 1214,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Stop all 20 agents",
+  "hintContrast": 7.24
+ },
+ "n20-w1280-pl": {
+  "hintHidden": false,
+  "hintText": "Agent\u00f3w: 20. Przewi\u0144 list\u0119, aby zobaczy\u0107 wszystkich.",
+  "hint": {
+   "w": 992,
+   "h": 16,
+   "x": 272,
+   "y": 158,
+   "vis": true
+  },
+  "list": {
+   "sh": 88,
+   "ch": 56
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-00"
+   ],
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-01"
+   ],
+   [
+    24,
+    24,
+    "Zatrzymaj agenta agent-02"
+   ]
+  ],
+  "nstops": 20,
+  "bar": {
+   "w": 50,
+   "h": 24,
+   "x": 1214,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj wszystkich agent\u00f3w (20)",
+  "hintContrast": 7.24
+ },
+ "n20-w768-en": {
+  "hintHidden": false,
+  "hintText": "Agents: 20. Scroll the list to see all.",
+  "hint": {
+   "w": 736,
+   "h": 16,
+   "x": 16,
+   "y": 246,
+   "vis": true
+  },
+  "list": {
+   "sh": 196,
+   "ch": 96
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Stop agent agent-00"
+   ],
+   [
+    44,
+    44,
+    "Stop agent agent-01"
+   ],
+   [
+    44,
+    44,
+    "Stop agent agent-02"
+   ]
+  ],
+  "nstops": 20,
+  "bar": {
+   "w": 50,
+   "h": 44,
+   "x": 702,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Stop all 20 agents",
+  "hintContrast": 7.24
+ },
+ "n20-w768-pl": {
+  "hintHidden": false,
+  "hintText": "Agent\u00f3w: 20. Przewi\u0144 list\u0119, aby zobaczy\u0107 wszystkich.",
+  "hint": {
+   "w": 736,
+   "h": 16,
+   "x": 16,
+   "y": 246,
+   "vis": true
+  },
+  "list": {
+   "sh": 196,
+   "ch": 96
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-00"
+   ],
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-01"
+   ],
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-02"
+   ]
+  ],
+  "nstops": 20,
+  "bar": {
+   "w": 50,
+   "h": 44,
+   "x": 702,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj wszystkich agent\u00f3w (20)",
+  "hintContrast": 7.24
+ },
+ "n20-w375-en": {
+  "hintHidden": false,
+  "hintText": "Agents: 20. Scroll the list to see all.",
+  "hint": {
+   "w": 343,
+   "h": 16,
+   "x": 16,
+   "y": 292,
+   "vis": true
+  },
+  "list": {
+   "sh": 484,
+   "ch": 96
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Stop agent agent-00"
+   ],
+   [
+    44,
+    44,
+    "Stop agent agent-01"
+   ],
+   [
+    44,
+    44,
+    "Stop agent agent-02"
+   ]
+  ],
+  "nstops": 20,
+  "bar": {
+   "w": 50,
+   "h": 44,
+   "x": 309,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Stop all 20 agents",
+  "hintContrast": 7.24
+ },
+ "n20-w375-pl": {
+  "hintHidden": false,
+  "hintText": "Agent\u00f3w: 20. Przewi\u0144 list\u0119, aby zobaczy\u0107 wszystkich.",
+  "hint": {
+   "w": 343,
+   "h": 16,
+   "x": 16,
+   "y": 292,
+   "vis": true
+  },
+  "list": {
+   "sh": 484,
+   "ch": 96
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-00"
+   ],
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-01"
+   ],
+   [
+    44,
+    44,
+    "Zatrzymaj agenta agent-02"
+   ]
+  ],
+  "nstops": 20,
+  "bar": {
+   "w": 50,
+   "h": 44,
+   "x": 309,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Zatrzymaj wszystkich agent\u00f3w (20)",
+  "hintContrast": 7.24
+ }
+}

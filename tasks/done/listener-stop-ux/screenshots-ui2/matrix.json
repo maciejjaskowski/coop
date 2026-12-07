@@ -1,0 +1,1394 @@
+[
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n1-en",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n2-en",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n3-en",
+  "match": true
+ },
+ {
+  "n": 4,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n4-en",
+  "match": true
+ },
+ {
+  "n": 5,
+  "cut": 1,
+  "hintShown": true,
+  "hint": "Agents: 5. Scroll the list to see all.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n5-en",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 2,
+  "hintShown": true,
+  "hint": "Agents: 6. Scroll the list to see all.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n6-en",
+  "match": true
+ },
+ {
+  "n": 8,
+  "cut": 4,
+  "hintShown": true,
+  "hint": "Agents: 8. Scroll the list to see all.",
+  "sh": 196,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n8-en",
+  "match": true
+ },
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n1-pl",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n2-pl",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n3-pl",
+  "match": true
+ },
+ {
+  "n": 4,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n4-pl",
+  "match": true
+ },
+ {
+  "n": 5,
+  "cut": 1,
+  "hintShown": true,
+  "hint": "Agent\u00f3w: 5. Przewi\u0144 list\u0119, aby zobaczy\u0107 wszystkich.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n5-pl",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 2,
+  "hintShown": true,
+  "hint": "Agent\u00f3w: 6. Przewi\u0144 list\u0119, aby zobaczy\u0107 wszystkich.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n6-pl",
+  "match": true
+ },
+ {
+  "n": 8,
+  "cut": 4,
+  "hintShown": true,
+  "hint": "Agent\u00f3w: 8. Przewi\u0144 list\u0119, aby zobaczy\u0107 wszystkich.",
+  "sh": 196,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w375-n8-pl",
+  "match": true
+ },
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n1-en",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n2-en",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n3-en",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n6-en",
+  "match": true
+ },
+ {
+  "n": 8,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n8-en",
+  "match": true
+ },
+ {
+  "n": 9,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n9-en",
+  "match": true
+ },
+ {
+  "n": 10,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n10-en",
+  "match": true
+ },
+ {
+  "n": 12,
+  "cut": 1,
+  "hintShown": true,
+  "hint": "Agents: 12. Scroll the list to see all.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n12-en",
+  "match": true
+ },
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n1-pl",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n2-pl",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n3-pl",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n6-pl",
+  "match": true
+ },
+ {
+  "n": 8,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n8-pl",
+  "match": true
+ },
+ {
+  "n": 9,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n9-pl",
+  "match": true
+ },
+ {
+  "n": 10,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n10-pl",
+  "match": true
+ },
+ {
+  "n": 12,
+  "cut": 1,
+  "hintShown": true,
+  "hint": "Agent\u00f3w: 12. Przewi\u0144 list\u0119, aby zobaczy\u0107 wszystkich.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "w768-n12-pl",
+  "match": true
+ },
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1280-n1-en",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1280-n2-en",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1280-n3-en",
+  "match": true
+ },
+ {
+  "n": 8,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1280-n8-en",
+  "match": true
+ },
+ {
+  "n": 20,
+  "cut": 1,
+  "hintShown": true,
+  "hint": "Agents: 20. Scroll the list to see all.",
+  "sh": 88,
+  "ch": 56,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1280-n20-en",
+  "match": true
+ },
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1280-n1-pl",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1280-n2-pl",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1280-n3-pl",
+  "match": true
+ },
+ {
+  "n": 8,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1280-n8-pl",
+  "match": true
+ },
+ {
+  "n": 20,
+  "cut": 1,
+  "hintShown": true,
+  "hint": "Agent\u00f3w: 20. Przewi\u0144 list\u0119, aby zobaczy\u0107 wszystkich.",
+  "sh": 88,
+  "ch": 56,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1280-n20-pl",
+  "match": true
+ },
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1440-n1-en",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1440-n2-en",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1440-n3-en",
+  "match": true
+ },
+ {
+  "n": 8,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1440-n8-en",
+  "match": true
+ },
+ {
+  "n": 20,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 60,
+  "ch": 56,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1440-n20-en",
+  "match": true
+ },
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1440-n1-pl",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1440-n2-pl",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1440-n3-pl",
+  "match": true
+ },
+ {
+  "n": 8,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1440-n8-pl",
+  "match": true
+ },
+ {
+  "n": 20,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 60,
+  "ch": 56,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "w1440-n20-pl",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 2,
+  "hintShown": true,
+  "hint": "Agents: 6. Scroll the list to see all.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w375-n6",
+  "match": true
+ },
+ {
+  "n": 5,
+  "cut": 1,
+  "hintShown": true,
+  "hint": "Agents: 5. Scroll the list to see all.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w375-n5",
+  "match": true
+ },
+ {
+  "n": 4,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "Agents: 5. Scroll the list to see all.",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w375-n4",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "Agents: 5. Scroll the list to see all.",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w375-n3",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "Agents: 5. Scroll the list to see all.",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w375-n2",
+  "match": true
+ },
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "Agents: 5. Scroll the list to see all.",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w375-n1",
+  "match": true
+ },
+ {
+  "n": 10,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w768-n10",
+  "match": true
+ },
+ {
+  "n": 9,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w768-n9",
+  "match": true
+ },
+ {
+  "n": 8,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w768-n8",
+  "match": true
+ },
+ {
+  "n": 7,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w768-n7",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w768-n6",
+  "match": true
+ },
+ {
+  "n": 5,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w768-n5",
+  "match": true
+ },
+ {
+  "n": 4,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w768-n4",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w768-n3",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w768-n2",
+  "match": true
+ },
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 52,
+  "ch": 52,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "stop-w768-n1",
+  "match": true
+ },
+ {
+  "n": 12,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 60,
+  "ch": 56,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n12",
+  "match": true
+ },
+ {
+  "n": 11,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 60,
+  "ch": 56,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n11",
+  "match": true
+ },
+ {
+  "n": 10,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n10",
+  "match": true
+ },
+ {
+  "n": 9,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n9",
+  "match": true
+ },
+ {
+  "n": 8,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n8",
+  "match": true
+ },
+ {
+  "n": 7,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n7",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n6",
+  "match": true
+ },
+ {
+  "n": 5,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n5",
+  "match": true
+ },
+ {
+  "n": 4,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n4",
+  "match": true
+ },
+ {
+  "n": 3,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n3",
+  "match": true
+ },
+ {
+  "n": 2,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n2",
+  "match": true
+ },
+ {
+  "n": 1,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "stop-w1440-n1",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "resize-n6-w1440",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "resize-n6-w768",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 2,
+  "hintShown": true,
+  "hint": "Agents: 6. Scroll the list to see all.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "resize-n6-w375",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "Agents: 6. Scroll the list to see all.",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "resize-n6-w768",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "Agents: 6. Scroll the list to see all.",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "resize-n6-w1280",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 2,
+  "hintShown": true,
+  "hint": "Agents: 6. Scroll the list to see all.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "resize-n6-w375",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "Agents: 6. Scroll the list to see all.",
+  "sh": 32,
+  "ch": 32,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   24,
+   24
+  ],
+  "tag": "resize-n6-w1440",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 2,
+  "hintShown": true,
+  "hint": "Agents: 6. Scroll the list to see all.",
+  "sh": 148,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": 7.24,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "resize-n6-w375",
+  "match": true
+ },
+ {
+  "n": 6,
+  "cut": 0,
+  "hintShown": false,
+  "hint": "Agents: 6. Scroll the list to see all.",
+  "sh": 100,
+  "ch": 96,
+  "overflowX": 0,
+  "contrast": null,
+  "minBtn": [
+   44,
+   44
+  ],
+  "tag": "resize-n6-w768",
+  "match": true
+ }
+]

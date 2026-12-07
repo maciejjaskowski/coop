@@ -1,0 +1,1392 @@
+{
+ "en-375": {
+  "n_toggles": 17,
+  "overflow": false,
+  "toggle_size": [
+   44,
+   44
+  ],
+  "checks": [
+   {
+    "idx": 0,
+    "ed": [
+     391.2,
+     505.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "btn": [
+     343.2,
+     387.2,
+     37,
+     81,
+     44,
+     44
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": 4.0,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "controls": {
+     "input": [
+      341,
+      44
+     ],
+     "save": [
+      52.3,
+      44
+     ],
+     "cancel": [
+      44,
+      44
+     ]
+    },
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 1,
+    "ed": [
+     391.2,
+     505.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "btn": [
+     343.2,
+     387.2,
+     37,
+     81,
+     44,
+     44
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": 4.0,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 8,
+    "ed": [
+     391.2,
+     505.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "btn": [
+     343.2,
+     387.2,
+     247.6,
+     291.6,
+     44,
+     44
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": 4.0,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "after_scroll60": {
+     "ed_top": 331.2,
+     "btn_bottom": 327.2
+    },
+    "after_resize_ed": [
+     331.2,
+     445.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "after_resize_btn": [
+     283.2,
+     327.2,
+     247.6,
+     291.6,
+     44,
+     44
+    ],
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 15,
+    "ed": [
+     391.2,
+     505.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "btn": [
+     343.2,
+     387.2,
+     256.9,
+     300.9,
+     44,
+     44
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": 4.0,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 16,
+    "ed": [
+     391.2,
+     505.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "btn": [
+     343.2,
+     387.2,
+     37,
+     81,
+     44,
+     44
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": 4.0,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   }
+  ]
+ },
+ "en-768": {
+  "n_toggles": 17,
+  "overflow": false,
+  "toggle_size": [
+   27.7,
+   16
+  ],
+  "checks": [
+   {
+    "idx": 0,
+    "ed": [
+     488.2,
+     532.2,
+     327.5,
+     711.5,
+     384,
+     44
+    ],
+    "btn": [
+     503.9,
+     519.9,
+     295.8,
+     323.5,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 58.0,
+    "controls": {
+     "input": [
+      256.4,
+      26
+     ],
+     "save": [
+      52.3,
+      24
+     ],
+     "cancel": [
+      41.3,
+      24
+     ]
+    },
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 1,
+    "ed": [
+     546.2,
+     590.2,
+     336.6,
+     720.6,
+     384,
+     44
+    ],
+    "btn": [
+     561.9,
+     577.9,
+     304.9,
+     332.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 154.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 8,
+    "ed": [
+     458.2,
+     502.2,
+     279.3,
+     663.3,
+     384,
+     44
+    ],
+    "btn": [
+     473.9,
+     489.9,
+     247.6,
+     275.3,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "after_scroll60": {
+     "ed_top": 398.2,
+     "btn_bottom": 429.9
+    },
+    "after_resize_ed": [
+     398.2,
+     442.2,
+     279.3,
+     663.3,
+     384,
+     44
+    ],
+    "after_resize_btn": [
+     413.9,
+     429.9,
+     247.6,
+     275.3,
+     27.7,
+     16
+    ],
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 220.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 15,
+    "ed": [
+     458.2,
+     502.2,
+     288.6,
+     672.6,
+     384,
+     44
+    ],
+    "btn": [
+     473.9,
+     489.9,
+     256.9,
+     284.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 280.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 16,
+    "ed": [
+     621.2,
+     665.2,
+     221.9,
+     605.9,
+     384,
+     44
+    ],
+    "btn": [
+     636.9,
+     652.9,
+     609.9,
+     637.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   }
+  ]
+ },
+ "en-1280": {
+  "n_toggles": 17,
+  "overflow": false,
+  "toggle_size": [
+   27.7,
+   16
+  ],
+  "checks": [
+   {
+    "idx": 0,
+    "ed": [
+     346.2,
+     390.2,
+     583.5,
+     967.5,
+     384,
+     44
+    ],
+    "btn": [
+     361.9,
+     377.9,
+     551.8,
+     579.5,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 58.0,
+    "controls": {
+     "input": [
+      256.4,
+      26
+     ],
+     "save": [
+      52.3,
+      24
+     ],
+     "cancel": [
+      41.3,
+      24
+     ]
+    },
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 1,
+    "ed": [
+     404.2,
+     448.2,
+     592.6,
+     976.6,
+     384,
+     44
+    ],
+    "btn": [
+     419.9,
+     435.9,
+     560.9,
+     588.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 146.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 8,
+    "ed": [
+     408.2,
+     452.2,
+     535.3,
+     919.3,
+     384,
+     44
+    ],
+    "btn": [
+     423.9,
+     439.9,
+     503.6,
+     531.3,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 264.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 15,
+    "ed": [
+     408.2,
+     452.2,
+     544.6,
+     928.6,
+     384,
+     44
+    ],
+    "btn": [
+     423.9,
+     439.9,
+     512.9,
+     540.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 264.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 16,
+    "ed": [
+     529.2,
+     573.2,
+     477.9,
+     861.9,
+     384,
+     44
+    ],
+    "btn": [
+     544.9,
+     560.9,
+     865.9,
+     893.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   }
+  ]
+ },
+ "en-1440": {
+  "n_toggles": 17,
+  "overflow": false,
+  "toggle_size": [
+   27.7,
+   16
+  ],
+  "checks": [
+   {
+    "idx": 0,
+    "ed": [
+     346.2,
+     390.2,
+     583.5,
+     967.5,
+     384,
+     44
+    ],
+    "btn": [
+     361.9,
+     377.9,
+     551.8,
+     579.5,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 58.0,
+    "controls": {
+     "input": [
+      256.4,
+      26
+     ],
+     "save": [
+      52.3,
+      24
+     ],
+     "cancel": [
+      41.3,
+      24
+     ]
+    },
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 1,
+    "ed": [
+     404.2,
+     448.2,
+     592.6,
+     976.6,
+     384,
+     44
+    ],
+    "btn": [
+     419.9,
+     435.9,
+     560.9,
+     588.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 146.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 8,
+    "ed": [
+     458.2,
+     502.2,
+     535.3,
+     919.3,
+     384,
+     44
+    ],
+    "btn": [
+     473.9,
+     489.9,
+     503.6,
+     531.3,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 264.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 15,
+    "ed": [
+     458.2,
+     502.2,
+     544.6,
+     928.6,
+     384,
+     44
+    ],
+    "btn": [
+     473.9,
+     489.9,
+     512.9,
+     540.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 264.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 16,
+    "ed": [
+     629.2,
+     673.2,
+     897.6,
+     1281.6,
+     384,
+     44
+    ],
+    "btn": [
+     644.9,
+     660.9,
+     865.9,
+     893.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   }
+  ]
+ },
+ "pl-375": {
+  "n_toggles": 17,
+  "overflow": false,
+  "toggle_size": [
+   44,
+   44
+  ],
+  "checks": [
+   {
+    "idx": 0,
+    "ed": [
+     391.2,
+     505.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "btn": [
+     343.2,
+     387.2,
+     37,
+     81,
+     44,
+     44
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": 4.0,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "controls": {
+     "input": [
+      341,
+      44
+     ],
+     "save": [
+      63.2,
+      44
+     ],
+     "cancel": [
+      44,
+      44
+     ]
+    },
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 1,
+    "ed": [
+     391.2,
+     505.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "btn": [
+     343.2,
+     387.2,
+     37,
+     81,
+     44,
+     44
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": 4.0,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 8,
+    "ed": [
+     391.2,
+     505.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "btn": [
+     343.2,
+     387.2,
+     247.6,
+     291.6,
+     44,
+     44
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": 4.0,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "after_scroll60": {
+     "ed_top": 331.2,
+     "btn_bottom": 327.2
+    },
+    "after_resize_ed": [
+     331.2,
+     445.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "after_resize_btn": [
+     283.2,
+     327.2,
+     247.6,
+     291.6,
+     44,
+     44
+    ],
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 15,
+    "ed": [
+     391.2,
+     505.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "btn": [
+     343.2,
+     387.2,
+     256.9,
+     300.9,
+     44,
+     44
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": 4.0,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 16,
+    "ed": [
+     391.2,
+     505.2,
+     8,
+     367,
+     359,
+     114
+    ],
+    "btn": [
+     343.2,
+     387.2,
+     37,
+     81,
+     44,
+     44
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": 4.0,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   }
+  ]
+ },
+ "pl-768": {
+  "n_toggles": 17,
+  "overflow": false,
+  "toggle_size": [
+   27.7,
+   16
+  ],
+  "checks": [
+   {
+    "idx": 0,
+    "ed": [
+     520.2,
+     564.2,
+     356.0,
+     740.0,
+     384,
+     44
+    ],
+    "btn": [
+     535.9,
+     551.9,
+     324.3,
+     352.0,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 58.0,
+    "controls": {
+     "input": [
+      248.4,
+      26
+     ],
+     "save": [
+      63.2,
+      24
+     ],
+     "cancel": [
+      38.4,
+      24
+     ]
+    },
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 1,
+    "ed": [
+     578.2,
+     622.2,
+     365.1,
+     749.1,
+     384,
+     44
+    ],
+    "btn": [
+     593.9,
+     609.9,
+     333.4,
+     361.1,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 154.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 8,
+    "ed": [
+     458.2,
+     502.2,
+     279.3,
+     663.3,
+     384,
+     44
+    ],
+    "btn": [
+     473.9,
+     489.9,
+     247.6,
+     275.3,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "after_scroll60": {
+     "ed_top": 398.2,
+     "btn_bottom": 429.9
+    },
+    "after_resize_ed": [
+     398.2,
+     442.2,
+     279.3,
+     663.3,
+     384,
+     44
+    ],
+    "after_resize_btn": [
+     413.9,
+     429.9,
+     247.6,
+     275.3,
+     27.7,
+     16
+    ],
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 220.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 15,
+    "ed": [
+     458.2,
+     502.2,
+     288.6,
+     672.6,
+     384,
+     44
+    ],
+    "btn": [
+     473.9,
+     489.9,
+     256.9,
+     284.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 280.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 16,
+    "ed": [
+     621.2,
+     665.2,
+     221.9,
+     605.9,
+     384,
+     44
+    ],
+    "btn": [
+     636.9,
+     652.9,
+     609.9,
+     637.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   }
+  ]
+ },
+ "pl-1280": {
+  "n_toggles": 17,
+  "overflow": false,
+  "toggle_size": [
+   27.7,
+   16
+  ],
+  "checks": [
+   {
+    "idx": 0,
+    "ed": [
+     382.2,
+     426.2,
+     612.0,
+     996.0,
+     384,
+     44
+    ],
+    "btn": [
+     397.9,
+     413.9,
+     580.3,
+     608.0,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 58.0,
+    "controls": {
+     "input": [
+      248.4,
+      26
+     ],
+     "save": [
+      63.2,
+      24
+     ],
+     "cancel": [
+      38.4,
+      24
+     ]
+    },
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 1,
+    "ed": [
+     440.2,
+     484.2,
+     621.1,
+     1005.1,
+     384,
+     44
+    ],
+    "btn": [
+     455.9,
+     471.9,
+     589.4,
+     617.1,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 146.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 8,
+    "ed": [
+     408.2,
+     452.2,
+     535.3,
+     919.3,
+     384,
+     44
+    ],
+    "btn": [
+     423.9,
+     439.9,
+     503.6,
+     531.3,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 264.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 15,
+    "ed": [
+     408.2,
+     452.2,
+     544.6,
+     928.6,
+     384,
+     44
+    ],
+    "btn": [
+     423.9,
+     439.9,
+     512.9,
+     540.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 264.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 16,
+    "ed": [
+     529.2,
+     573.2,
+     477.9,
+     861.9,
+     384,
+     44
+    ],
+    "btn": [
+     544.9,
+     560.9,
+     865.9,
+     893.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   }
+  ]
+ },
+ "pl-1440": {
+  "n_toggles": 17,
+  "overflow": false,
+  "toggle_size": [
+   27.7,
+   16
+  ],
+  "checks": [
+   {
+    "idx": 0,
+    "ed": [
+     346.2,
+     390.2,
+     612.0,
+     996.0,
+     384,
+     44
+    ],
+    "btn": [
+     361.9,
+     377.9,
+     580.3,
+     608.0,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 58.0,
+    "controls": {
+     "input": [
+      248.4,
+      26
+     ],
+     "save": [
+      63.2,
+      24
+     ],
+     "cancel": [
+      38.4,
+      24
+     ]
+    },
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 1,
+    "ed": [
+     404.2,
+     448.2,
+     621.1,
+     1005.1,
+     384,
+     44
+    ],
+    "btn": [
+     419.9,
+     435.9,
+     589.4,
+     617.1,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 146.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 8,
+    "ed": [
+     458.2,
+     502.2,
+     535.3,
+     919.3,
+     384,
+     44
+    ],
+    "btn": [
+     473.9,
+     489.9,
+     503.6,
+     531.3,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 264.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 15,
+    "ed": [
+     458.2,
+     502.2,
+     544.6,
+     928.6,
+     384,
+     44
+    ],
+    "btn": [
+     473.9,
+     489.9,
+     512.9,
+     540.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "covers_next": false,
+    "next_clickable": true,
+    "row_pitch": 264.0,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   },
+   {
+    "idx": 16,
+    "ed": [
+     629.2,
+     673.2,
+     897.6,
+     1281.6,
+     384,
+     44
+    ],
+    "btn": [
+     644.9,
+     660.9,
+     865.9,
+     893.6,
+     27.7,
+     16
+    ],
+    "inviewport8": true,
+    "overlap_btn": false,
+    "gap_below": -31.7,
+    "sticky_bottom": 56,
+    "under_sticky": false,
+    "esc_hidden": true,
+    "esc_focus_on_btn": true
+   }
+  ]
+ },
+ "tab_order": [
+  "BUTTON:+tag outline=auto/1px bs=none",
+  "INPUT:comma-separa outline=auto/1px bs=none",
+  "BUTTON:Save outline=auto/1px bs=none",
+  "BUTTON:Cancel outline=auto/1px bs=none"
+ ]
+}

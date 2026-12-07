@@ -40,7 +40,7 @@ New module `attachments.py`, alongside `notes.py`'s precedent for a
 self-contained on-disk feature with its own storage helpers, and
 `routes_attachments.py` for the one HTTP route, alongside `routes_notes.py`'s
 precedent for a thin, single-purpose route module. Depends on `storage.py`
-only (`DATA_DIR`/`_doc_dir`/`_write_lock`), same shared-helper reuse as
+only (`DATA_DIR`/`doc_dir`/`write_lock`), same shared-helper reuse as
 `notes.py`.
 
 **Storage**: `<DATA_DIR>/<slug>/attachments/<uuid4>.<ext>`, one file per
@@ -73,7 +73,7 @@ fields `doc` (the slug) and `file` (the binary):
   `<DATA_DIR>/<slug>/attachments/<uuid4>.<ext>`, return `200 {"ok": true,
   "url": "<slug>/attachments/<uuid4>.<ext>"}`.
 
-No `agent_id` field and no call to `storage._record_api_reply_metric` — this
+No `agent_id` field and no call to `storage.record_agent_write_metric` — this
 isn't an agent-authored write, same family as `/api/shared-note` and
 `/api/notes`.
 

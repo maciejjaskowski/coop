@@ -79,9 +79,9 @@ request or run it's part of.
 
 **Both existing paths use the same source, not two different mechanisms:**
 
-- `storage._record_api_reply_metric`
+- `storage.record_agent_write_metric`
   ([0031](0031-api-endpoints-record-metrics-synchronously.md)) now looks up
-  `tokens` via `_token_usage_source()` over the same
+  `tokens` via `token_usage_source()` over the same
   `comment_dt` → `now` window it already uses for latency, and includes it
   in the recorded line when available. This resolves
   [0031](0031-api-endpoints-record-metrics-synchronously.md)'s own

@@ -18,6 +18,13 @@ clearing a listener, archiving a doc, etc. all require a click. This is
 called out again inline per-section as "Keyboard: none" so it's easy to
 grep for everything the rework needs to newly support.
 
+The three pages (`index.html`, `archive.html`, `_template/doc.html`) each declare the tab icon in the head with
+`<link rel="icon" type="image/svg+xml" href="/favicon.ico">` (template v77). A head script (template v95)
+strips the page file (`/<slug>/doc.html`, `/archive.html`, `/archive`, `/index.html`) from `location.pathname`
+and sets the href to `<path prefix>/favicon.ico`, so a hub behind a path prefix requests the hub favicon route.
+Without a prefix the href stays `/favicon.ico`. Limit: a path prefix whose last segment is `archive`, `index.html` or `doc.html` is mis-stripped (a hub root at `/team/archive/` gives `/team/favicon.ico`, a 404), because `location.pathname` alone cannot tell it from the archive page; the same prefixes already break the absolute `/api/...` fetches. The same head script defines `PATH_PREFIX` (template v107): every `/api/...` fetch, the shared `/_template/...` script loads (script elements created by `loadSharedScripts`, v109), the thread links, the doc iframe `src` and the static nav links (`data-route`) are built from it. Without a prefix `PATH_PREFIX` is empty and every URL is unchanged. From template v109 the page's main script sits in a `text/plain` block (`#page-main-script`) and `runPageMainScript` runs it once the shared scripts have loaded in order (`async = false`); no page uses `document.write`. Leading slashes of `location.pathname` collapse to one before the page file is stripped (template v111), so `PATH_PREFIX` never starts with `//` and no URL built from it leaves the page origin. From template v117 a failed shared script shows a `role="alert"` banner at the top of index, archive and doc pages (`#shared-script-error`: text `page.shared_script_failed`, a 44 px Reload button `page.shared_script_reload`, texts in the page language); the page main script does not run. `MESSAGE_CATALOGS` of `_template/doc.html` sits in its own classic script before the main script so the loader can read it.
+The banner sits in the page flow at the top of the body (it pushes content down; index body is a flex column so the two panes shrink); the Reload button has a `focus-visible` ring (rose-900, 2 px, offset on rose-50). The `interactive-doc-lang` key is deliberately repeated in the loaders (`LOADER_LANGUAGE_KEY` in index, archive and doc), in `PAGE_LANGUAGE_KEY` of `page-messages.js` and in `UI_LANGUAGE_KEY` of the doc main script: the loader must read the language when `page-messages.js` is the script that failed. Change the key in all copies together.
+
 There is no WebSocket/SSE (ADR 0002): every live-looking update on every
 page is a plain `setInterval`/`setTimeout` + `fetch` loop. A slow/laggy
 connection shows up as a stale screen for up to the poll interval, not an
@@ -42,14 +49,42 @@ error, until a request actually fails.
   every poll tick — no keyed diffing, so any in-progress typing in this
   pane (there is none today besides the new-doc form, which isn't inside
   `#list`) would be lost on every poll if it existed there.
-- Poll: plain `setInterval(load, 3000)` — 3s, independent of the doc page's
+- Poll: `setInterval(load, UI_CONFIG.list_poll_ms)` — `ui.list_poll_ms = 3000`ms, independent of the doc page's
   2.5s.
 - Keyboard: none (click-only: thread link, "+ Add thread" per group,
   "Archive" button, listener's "×" clear button).
-- Responsiveness: left pane is a fixed `w-96` (24rem); doesn't reflow for
-  narrow/mobile viewports. Every poll re-fetches and re-renders the entire
-  list HTML (not incremental), so a large number of docs means a full
-  string rebuild + innerHTML replace 3x/minute.
+- Responsiveness: left pane is `w-full max-w-96 min-w-0 shrink` (24rem at
+  768 px and wider; shrinks to the viewport on a phone, so the page has no
+  sideways scroll at 375 px). The right pane is `min-w-0 overflow-hidden`
+  and the header row wraps (`flex-wrap gap-2`).
+- Phone layout (<= 767 px, Tailwind `max-md`; `isPhoneLayout()` reads the hidden
+  `#phone-layout-probe`, which shows under `max-md`, so JS and Tailwind share one
+  breakpoint): `selectDoc` with a
+  slug collapses the left pane (not saved to `leftPaneCollapsed`), so the doc
+  view takes the full width. The collapse toggle (`#toggle-left-pane`) is
+  `max-md:w-11` (44 px) and is the way back to the list. At 768 px and wider
+  nothing changes.
+  A window `resize` that moves the probe across the breakpoint re-applies the list state: into the phone layout
+  with a thread open the list collapses (not saved); back to 768 px and wider the list returns to the
+  stored `leftPaneCollapsed` choice. With no thread open it stays as it is on a phone.
+- Every poll re-fetches and re-renders the entire list HTML (not
+  incremental), so a large number of docs means a full string rebuild +
+  innerHTML replace 3x/minute.
+
+### 1.1a Settings gear and language switcher (template v120)
+
+- `#settings-toggle` (gear glyph, `aria-expanded`, `aria-controls="settings-panel"`, name `index.settings_title`) in the
+  header row of the left pane, left of the protocol link. It is 32 px square at 769 px and wider and 44 px square at
+  768 px and below (`min-h-8 min-w-8 max-[768px]:min-h-11 max-[768px]:min-w-11`; 768 px is the touch-target width, not the phone layout breakpoint); it has a 2 px indigo `focus-visible` outline.
+- `#settings-panel` (hidden until the gear is clicked; Escape closes it and returns focus to the gear) holds
+  `#language-switcher` with one `button.language-option[data-language]` per catalog language, labelled `language.name.*`
+  and `aria-pressed` on the active one (white on indigo-600, 6.3:1). Same size rule as the gear.
+- A click calls `setPageLanguage(language)`: `writePageLanguage()` (page-messages.js, key `interactive-doc-lang`),
+  `applyPageMessages()`, `renderLanguageSwitcher()`, the shown slug notice (`showSlugNotice(shownSlugNotice)`), `load()`.
+  The list, its cards, the page title and the notice relabel at once.
+- Archive (`archive.html`) and not-found (`_template/not-found.html`) pages have no language control; they read the
+  stored language. An open thread in the right-hand iframe redraws in the new language at once: its `storage` event
+  listener (template v127) calls `redrawInUiLanguage()`.
 
 ### 1.2 Split-pane selection & in-place doc loading ("one" view, ADR 0045)
 
@@ -59,12 +94,18 @@ error, until a request actually fails.
   `popstate` listener reverses this for back/forward.
   `currentSlug` is read once from `?doc=` on load.
 - Each thread-open is a **full iframe navigation** — the whole `doc.html`
-  document (plus its CDN scripts: Tailwind, d3, marked, mermaid, jsdiff)
+  document (plus its CDN scripts: Tailwind, d3, marked, mermaid)
   reloads from scratch every time the owner switches threads, there is no
   persistent/cached doc view. On a slow connection this is the single
   biggest latency source when hopping between threads.
 - `highlightSelected()` re-applies a selected-ring class to the matching
   `[data-thread-card]` after every list rebuild.
+- Each card shows the title (`[data-thread-title]`) and the slug
+  (`[data-thread-slug]`) on separate truncated lines (`truncate`, ellipsis);
+  both carry the full text in a `title` attribute. `#left-pane` is at most
+  the viewport width minus the 16 px toggle (`max-w-[calc(100%-1rem)]`) and
+  `#right-pane` has `min-w-0 overflow-hidden`, so `/` has no sideways scroll
+  at 375 px.
 - Keyboard: none. Middle-click/`Cmd`/`Ctrl`/`Shift`-click on a thread link
   is explicitly let through to open a new tab instead of being intercepted
   (`thread-link` click handler checks `e.metaKey||e.ctrlKey||e.shiftKey||e.button===1`).
@@ -95,8 +136,11 @@ error, until a request actually fails.
 
 ### 1.5 New doc / new group creation
 
-- `createDoc(title, group)` → `POST /api/docs {title, group?}`; on success
-  calls `selectDoc()` + `load()`.
+- `createDoc(title, group)` → `POST /api/docs {title, group?, language}` (`language` is `pageLanguage()`); on success
+  calls `showSlugNotice(data)`, `selectDoc()` and `load()`.
+- `#new-doc-notice` (`role="status"`, amber, wraps long slugs) is shown by
+  `showSlugNotice` when the response has `slug_shortened: true`, and hidden
+  otherwise. The submit handler hides it before each create.
 - `#add-group-btn` click → `prompt()` for a group name → `POST /api/groups`.
 - Per-group "+ Add thread" buttons also use `prompt()` for the title, then
   `createDoc()`.
@@ -114,43 +158,96 @@ error, until a request actually fails.
   optimistic-echo patterns (§5, §9, §16 below). On a slow connection this
   reads as the whole list "flickering" rather than one row updating.
 
+- Card HTML (`docCardHtml()`, group headers, listener chips) escapes title,
+  slug, group and agent id with a local `escapeHtml()`; the slug in the link
+  and in the frame `src` is URL-encoded (ADR 0051).
+
 ## 2. Archive page (`archive.html`)
 
+- Every text comes from the message catalog (ADR 0054): static markup uses `data-i18n-text`, and the card button uses `t("archive.unarchive")`.
 - Single-purpose, much simpler than `index.html`: `load()` fetches
   `GET /api/docs?archived=1`, renders a flat (non-grouped) list via one
   `list.innerHTML = docs.map(...).join("")` template, shows a `group` pill
-  per card if present.
+  per card if present. Every interpolated field (title, slug, group) goes
+  through a local `escapeHtml()`, so a title is always shown as text (ADR 0051).
 - "Unarchive" button → `POST /api/docs/archive {doc, archived:false}` →
   `load()`. No optimistic update, same full-list-rebuild pattern as index.
-- Poll: `setInterval(load, 3000)`, same cadence as the home page.
+- Poll: `setInterval(load, UI_CONFIG.list_poll_ms)`, same cadence as the home page.
 - No split-pane behavior, no iframe, no scroll restoration, no collapse —
   clicking a thread link navigates away to `/${slug}/doc.html` directly
   (leaves the archive page entirely, unlike index.html's in-place open).
 - Keyboard: none. No responsiveness concerns beyond the generic full-list
   rebuild on every poll (list is expected to be small/rare).
 
+## 2b. Not-found page (`_template/not-found.html`)
+
+- Static page served with status 404 by `GET /<slug>/doc.html` for an unknown
+  slug or a slug outside `[a-z0-9-]+`. It holds no request data.
+- Centered card: "404" label, heading "Thread not found", one sentence, and a
+  "Back to all threads" link to `/`. The link is at least 44 px high and shows
+  a focus ring.
+- Texts come from the message catalog (ADR 0054, keys `notfound.*`): the hub fills `{{MESSAGE_CATALOGS}}` and `/_template/page-messages.js` applies `data-i18n-text` in the UI language. No polling. Tailwind comes from the CDN, like the other pages.
+
 ## 3. Doc page (`_template/doc.html`) — shell & polling
 
 - One shared Jinja-free template string (`{{DOC_TITLE}}`/`{{DOC_SLUG}}`
   placeholders filled server-side at request time per ADR 0038 — the file
-  is served live, not copied per-doc). `DOC_SLUG` is a JS const used in
+  is served live, not copied per-doc). The server HTML-escapes the title before substitution, so a title is always shown as text. `DOC_SLUG` is a JS const used in
   every `fetch()` call and every `localStorage` key on this page.
+- The page `<h1>` has `min-w-0 break-words` (template v89): an unbroken long title wraps, the page does not scroll sideways at any width, and the language switcher and the search box stay on screen.
+- Static chrome strings (ADR 0054, template v91): the keys are in
+  `MESSAGE_CATALOGS` of `_template/doc.html` (`en` first, then `pl`; the same
+  key set, checked by `tests/test_0054_catalog_keys.py`;
+  `tests/test_0054_no_hard_coded_visible_strings.py` fails on a user-visible
+  literal outside the catalogs, rule in `agents/TESTING.md`). Key groups: `common.*`
+  (Send, Save, Cancel, Create, Edit, Delete, Fold, Unfold), `thread.*`, `toc.*`,
+  `sensitive.*`, `search.*`, `controls.*` (toolbar), `listeners.*`, `reply.*`,
+  `comment.*`, `action.*`, `section.*`, `note.*`, `shared_note.*`, `history.*`,
+  `change.*`, `resolve.*`, `tag.*`, `meta.*`, `column.*`, `drag.*`, `metrics.*`,
+  `tasks.*` (heading, status labels, summary), `attach.*`, `offline.*` (banner), `status.*` (`#status` line). Static markup carries `data-i18n-text`,
+  `data-i18n-title`, `data-i18n-aria-label` or `data-i18n-placeholder`;
+  `applyStaticChrome()` fills them at load, at the end of `render()` and on a
+  language switch (so a half-typed form keeps its text). Markup built in JS uses
+  `tHtml(key)` (`t()` plus `escapeHtml`); `confirm()` and `prompt()` texts use
+  `t()`. Dynamic strings (template v107) are in the catalogs too: `send_status.*`, `agent_state.*`, `agent.*` (silent), `discussion.*` and `implementation.*` (status labels), `time.*` (relative ages; `time.days_ago` and `time.age_days` have the Polish `one`, `few`, `many`, `other` forms), `search.failed`, `tag.saving`, `resolve.save_failed`, `metrics.tokens` and `metrics.errors_title` (plural), `attach.images_only`, `attach.upload_failed`, `author.*`, `history.version_*`, `history.range_version_*` (template v118: the version names inside `history.changes_from_to`, in the genitive in Polish: "Zmiany od wersji 1 do bieżącej"), `history.changes_from_to`, `history.by_author`, `shared_note.last_saved`, `shared_note.never_saved`, `shared_note.proposed_*` (template v119: the `{age}` of these three keys comes from `updatedAgoLabel()` -- "just now", "5m ago" -- the label of the updated marker; the contents list rows keep `relativeTimeLabel()`), `shared_note.section_title` (template v113: the title of the shared note section comes from this key, through `sectionTitle(section)`, in the section, contents list, section select, thread bar, evidence links, history search hits and resolve error, so the stored default Polish title `Notatka wspólna` follows the UI language), `column.width_short_*`. `tHtmlParams(key, htmlParams)` (named `tMarkup` before template v130) fills placeholders of a catalog text with HTML that the caller already escaped (for a bold version name). A language switch redraws the metrics widget and the sparkline tooltips from the last data, so `metrics.cache_title` follows the switch at once.
+- Language switcher (ADR 0054, template v83): `#language-switcher`, a `role="group"` in
+  the page header row next to the status text (not in the sticky thread bar, so a long title keeps its width at 375 px), holds one toggle button per
+  `MESSAGE_CATALOGS` language (`pl` "Polski", `en` "English"), built by
+  `renderLanguageSwitcher()`. The active language has `aria-pressed="true"`
+  and the choice also sets `<html lang>`. A click calls `setUiLanguage()`:
+  it writes `localStorage["interactive-doc-lang"]` (a storage failure is
+  logged and the switch still applies), redraws the switcher and calls
+  `updateOfflineBanner()` and `render(lastState)`, so no reload happens
+  (`datumKey()` folds in `uiLanguage()`, so each section is rebuilt). A `storage` event for the same key from
+  another document (the index page switcher; template v127) runs the same redraw through `redrawInUiLanguage()`. The
+  switcher is in the first-paint markup, so it shows the browser language
+  until a choice is stored. Keyboard: Tab to a button, Enter or Space
+  switches; focus stays on the pressed button (buttons are updated in
+  place) and shows a 2px outline. Touch target: 24 px high above 768 px,
+  44 px by 44 px at 768 px and below. Static chrome strings (template v91) and dynamic strings (template v103:
+  status labels, errors, toasts and counts) are in the catalogs and change on a switch. From the xl breakpoint (1280 px)
+  the header row does not wrap (the search box shrinks), so the switcher adds no height above the first section.
+- The display timings come from the `ui` section of `config.yaml` (env `INTERACTIVE_DOCS_UI_<KEY>`), injected as `UI_CONFIG`. Doc page (`_template/doc.html`, template v110): poll intervals, ToC clock, search debounce and highlight, resolve save error toast, hand-over copied and confirm times. Index page (`index.html`): `ui.list_poll_ms = 3000`, `ui.scroll_save_delay_ms = 200` and `ui.scroll_restore_delay_ms = 600`. Archive page (`archive.html`): `ui.list_poll_ms = 3000`.
 - Four independent polling loops run concurrently on every open doc tab,
   each its own `setTimeout`/`setInterval` + `fetch`, no shared scheduler:
-  - `poll()` — `POLL_MS = 2500`ms — `GET /api/state?doc=` +
+  - `poll()` — `ui.poll_ms = 2500`ms — `GET /api/state?doc=` +
     `GET /api/actions?doc=` (via `Promise.all`), drives nearly everything
     (§4–§11, §13).
-  - `pollNotes()` — `NOTES_POLL_MS = 15000`ms — `GET /api/notes?doc=`
+    `poll()` keeps one timer (`statePollTimer`): it calls `refreshState()` (the
+    fetch and render, no timer), clears the timer, then sets one new timer. Hand-over actions
+    (`postHandOverJson`, so `startHandOver` and `stopHandOverAgent`) call `refreshState()` too, so
+    they never add a second poll chain (template v134, ADR 0056).
+  - `pollNotes()` — `ui.notes_poll_ms = 15000`ms — `GET /api/notes?doc=`
     (§13).
-  - `pollMetrics()` — `METRICS_POLL_MS = 300000`ms (5 min) —
+  - `pollMetrics()` — `ui.metrics_poll_ms = 300000`ms (5 min) —
     `GET /api/metrics?doc=` + one `GET /api/metrics/cache-creation-series`
     per agent (§16).
-  - `pollTasks()` — `TASKS_POLL_MS = 5000`ms — `GET /api/tasks?doc=`
+  - `pollTasks()` — `ui.tasks_poll_ms = 5000`ms — `GET /api/tasks?doc=`
     (§17).
-  - Plus a clock-only `setInterval` (`TOC_CLOCK_MS = 30000`ms) that just
+  - Plus a clock-only `setInterval` (`ui.toc_clock_ms = 30000`ms) that just
     re-renders the ToC's relative-time labels from already-fetched
     `lastState`, no network call.
-- A failed `poll()` sets `#status` to "disconnected — retrying…" and
+- A failed `poll()` sets `#status` to the `status.disconnected` text ("disconnected — retrying…") and
   retries unconditionally at the same fixed 2.5s interval — no backoff, no
   jitter, no connection-quality signal beyond that one text string. On a
   flaky connection this means up to ~24 requests/minute from this one loop
@@ -165,12 +262,14 @@ error, until a request actually fails.
   another section's poll-driven update lands.
 - External dependencies loaded via CDN `<script>` tags on every single doc
   open (not bundled/cached locally): `cdn.tailwindcss.com`,
-  `d3@7`, `marked` (latest, unpinned), `mermaid@10`, `diff@5`. All four are
+  `d3@7`, `marked@15.0.12` (pinned since template v114), `mermaid@10`. All four are
   render-blocking for first paint; over a slow/high-latency connection this
   is the dominant first-load cost, independent of `/api/state`'s own
-  latency. `marked` being fetched as unpinned "latest" is also a version-
-  drift risk, called out in this file's own top-of-file comment (the
-  renderer's code-token shape "differs across marked versions").
+  latency. `marked` is pinned (template v114) so its renderer token shape
+  cannot drift; `mdRenderer.del` and `mdRenderer.code` take only the token object, with no string-signature fallback. The
+  sanitizer (DOMPurify 3.5.1) is not on the CDN: it is served from
+  `/_template/vendor/purify.min.js` (ADR 0051). The shared `escapeHtml` is served the same way from
+  `/_template/escape-html.js` (also loaded by the list and archive pages).
 
 ## 4. Thread organization: sections, items, tabs, subthreads, columns
 
@@ -187,8 +286,8 @@ live in `_template/doc.html`.
   `state.json` shape: `{id, title, html, comments[], replies[], history[],
   tags[]?, discussion_status?, implementation_status?, awaiting_user_input?,
   agent_id?, task?, verification?, report?, items?[]}`.
-- Collapse/expand is a `<details data-collapse-id="<id>">` per
-  section/item; see §12.1 for persistence.
+- Collapse/expand is a `<details data-collapse-id="<id>" data-content-key>` per
+  section/item; see §12.1 for persistence and the collapse controls.
 - Keyboard: none (native `<details>` toggle is click/Enter-on-focused-
   summary only, not wired to any app-level shortcut).
 
@@ -210,7 +309,10 @@ implementation still exists in `_template/doc.html`.
   collapse state, or intentionally keep ephemeral).
 - Switching a tab re-renders only that one section's wrapper directly
   (`wrapper.innerHTML = sectionHtml(s)`), not a full `render()` pass.
-- Keyboard: none (tab buttons are plain `<button onclick>`, no arrow-key
+- Tab titles go through `escapeHtml()`; the section and tab ids ride in
+  `data-tab-section-id` / `data-tab-id` and the handler reads them from
+  `this.dataset`, never from an interpolated `onclick` string (ADR 0051).
+- Keyboard: none (tab buttons are plain `<button>`, no arrow-key
   tablist semantics).
 
 ### 4.3 Subthreads
@@ -251,10 +353,10 @@ implementation still exists in `_template/doc.html`.
   level (`narrow` 16rem, `normal` 22rem, `wide` 34rem floor).
 - Full column-management control surface, independent of drag-and-drop and
   of the width cycle above:
-  - **Add column**: two always-visible buttons flanking the whole row
-    (`#add-column-left`/`#add-column-right`) call `addColumn("left"|"right")`
+  - **Add column**: two always-visible buttons in the new-section toolbar
+    (`#add-column-left`/`#add-column-right`, labelled "+ Column left/right") call `addColumn("left"|"right")`
     — `prompt()`s for a name, then unshifts/pushes the new column id into
-    `layoutState.columns`. Deliberately two edge buttons rather than a
+    `layoutState.columns`. Deliberately two row-level buttons rather than a
     per-column insert-here control, since a drag can already move any
     section next to any column.
   - **Collapse toggle** (◂/▸ button, `.column-collapse-toggle` →
@@ -285,6 +387,9 @@ implementation still exists in `_template/doc.html`.
   own v19/v20/v21 history). On a narrow/mobile viewport with more than one
   or two columns this means horizontal scrolling is the norm, not an edge
   case — there is no responsive single-column-on-mobile fallback.
+- Wide content: a section's content block (`.prose`, in a section body and in a tab pane) is
+  `overflow-x-auto`, so a very wide unbreakable table scrolls inside its section card and does
+  not make the columns row or the page scroll sideways (375 px included).
 
 ### 4.5 Table of contents (ToC)
 
@@ -296,13 +401,53 @@ implementation still exists in `_template/doc.html`.
   that section (`sectionTocMeta()`/`relativeTimeLabel()` — "0h01" format
   under 24h, "`N`d" after), and a second line of tag/status chips
   (`tocEntryMetaHtml()`) when present.
+  A tag chip wraps (`max-w-full break-all`, `data-toc-tag-chip`) so a very long tag
+  stays inside the panel and does not widen it (ADR 0051).
+  Every chip of a contents row carries `.toc-chip`: its radius is half of `--toc-chip-line-height`
+  (1.25rem), so a one-line chip is a pill and a chip that wraps to several lines is a rounded
+  rectangle, not an oval (ADR 0054).
 - `relativeTimeLabel()` output is a point-in-time computation, kept fresh
-  purely by the independent `TOC_CLOCK_MS` (30s) re-render — this is a
-  local-only re-render, no network call.
-- Visibility: `#toc-panel` is `hidden xl:flex` — **only shown at Tailwind's
-  `xl` breakpoint and above**; a narrower window (including most laptop
-  windows when not maximized, and anything mobile/tablet) never sees the
-  ToC at all, with no alternate/collapsed presentation for smaller widths.
+  purely by the independent `ui.toc_clock_ms` (30s) re-render — this is a
+  local-only re-render, no network call. Its day boundary is the named constant `MINUTES_PER_DAY` (template v112).
+- Layout: `#toc-panel` is a sticky `<aside>` in its own flex column left of
+  the thread column, so it never overlaps content. `#toc-toggle` (next to
+  `#status`) hides/shows it; state persists in `localStorage` key
+  `coop.toc.collapsed`.
+- Visibility: `#toc-panel` is `hidden xl:flex` — only shown at Tailwind's
+  `xl` breakpoint and above. A narrower window gets `#toc-select` (a jump
+  list in `#thread-bar`) instead.
+- Thread bar: `#thread-bar` is a sticky header, at most 56 px high, full
+  width above the panel and the thread column. It holds `#thread-bar-title`,
+  `#thread-bar-separator`, `#thread-bar-section` (breadcrumb),
+  `#thread-purpose` (first non-heading line of the shared note, markdown
+  marks stripped by `cleanMarkdownLine()`, set with `textContent`; hidden when
+  empty or when the collapsed `#pinned-note` shows the same line) and
+  `#toc-select`, all in `#thread-bar-text`, and the `#thread-bar-stop-listeners` stop control at the right end of the bar (template v116, see Listeners below). `#toc-panel` sticks below it (CSS variable
+  `--thread-bar-height`).
+  `#pinned-note` stacks below the bar; `--sticky-clearance` (see Pinned note,
+  section 14) is the `html` `scroll-padding-top`
+  (sections carry no `scroll-margin-top` of their own, so the two never add up), so focused controls are not hidden by either bar.
+- Scroll-spy: `updateScrollSpy()` runs on scroll (one `requestAnimationFrame`
+  per frame), resize and every `renderToc()`. It picks the current section
+  (the last section whose top is above max(thread bar bottom, pinned note
+  bottom) plus `SCROLL_SPY_MARGIN_PX`; at the page bottom the lowest section),
+  returns early when it did not change (`renderToc()` forces a refresh), sets the breadcrumb, adds `toc-current` and
+  `aria-current="location"` to its ToC entry and selects it in `#toc-select`.
+- Defaults: an untouched `general` or `artifacts` section (no comments,
+  replies, items or tabs, in a thread that has at least one other section besides the shared note) carries `data-default-collapsed` and starts
+  collapsed when no collapse state is stored. The first render stores that
+  collapsed state. A stored collapsed state always wins (see §12.1), so on
+  reload the section stays collapsed while the stored state is collapsed, even
+  after a comment, reply, item or tab made it no longer untouched. A reply, item
+  or tab change (not a comment: `contentKeyOf()` ignores comments) shows the
+  updated dot in the summary (intended); with "Auto-open on new reply" on, it
+  opens the section. What opens it otherwise: the owner clicking the
+  summary (the toggle is then stored), a ToC click (`scrollToSection()`),
+  restoring an unsent Draft into it (`restoreDrafts()`), opening a change diff
+  and a search hit inside it, and Expand all. Its summary shows
+  "Click to add a comment" while it is untouched: clicking the heading opens it, which is
+  how a first comment is started.
+  The comment box starts at `rows="1"` and grows (`autoGrowCommentBox()`).
 - Keyboard: none (click a ToC entry to `scrollToSection()`, which also
   force-opens the section if collapsed).
 
@@ -310,10 +455,25 @@ implementation still exists in `_template/doc.html`.
 
 - `commentBlock(target)` is shared verbatim by every target (section, tab
   pane, item at any depth) — one implementation, not duplicated per level.
+- The Send button carries the Tailwind classes `max-md:min-h-[var(--touch-target-phone)]` and
+  `max-md:min-w-[var(--touch-target-phone)]`: below 768 px (Tailwind `max-md`, max-width 767 px)
+  it is at least 44 px high and wide (Touch target principle, template v68); from 768 px up it
+  keeps the 66x38 px size.
+- The five toolbar buttons (`#add-column-left`, `#add-column-right`, `#collapse-all`, `#expand-all`,
+  `#hide-outdated`) carry the same two `max-md` classes: below 768 px each is at least 44 px high and
+  wide (template v78); from 768 px up they keep their 26 px height.
+- The "Auto-open on new reply" label (`#auto-open-on-reply-label`, wraps the `#auto-open-on-reply`
+  checkbox) carries the same two `max-md` classes: below 768 px label and checkbox form a hit area at
+  least 44 px high and wide (template v87); from 768 px up it keeps its 24 px minimum height. The 16 px
+  checkbox itself does not grow. At exactly 768 px the desktop size applies (same limit as the buttons).
 - State read: `target.comments[]` (`{id, text, ts}`), `target.replies[]`
   (`{id, text, ts}`), merged and sorted **newest-first**
   (`.sort((a,b)=>(b.ts||"").localeCompare(a.ts||""))`) — chronological
   append order is preserved only in the underlying storage, not on screen.
+- Evidence (ADR 0055): `bubble()` appends `evidenceHtml(entry.evidence)` to an
+  agent reply. A `url` is a link (new tab, `noopener`) only for `http(s)`;
+  a `section_id` is an in-app link (`openEvidenceSection()`) that opens the
+  section or tab pane; anything else is inert text. A fold hides it with the body.
 - Optimistic echo: `pendingComments` (module-level object, keyed by target
   id, not persisted — lost on reload) holds `{id, text, ts}` entries shown
   immediately with an amber "wysłano, czeka na odczytanie" tag
@@ -326,11 +486,40 @@ implementation still exists in `_template/doc.html`.
   — viewing the page is literally what clears it server-side, see ADR
   0018). This is a one-time badge, not a persistent counter — see §11, which
   also covers the confirmed rework change to this clearing behavior.
-- The hardcoded Polish "wysłano, czeka na odczytanie" string here, the tag
-  editor's "zapisywanie…" (§9), and other ad-hoc EN/PL mixing throughout the
-  UI chrome (e.g. "+ Dodaj notatkę" sitting next to "+ Add shared note") is
-  exactly what `agents/prd.md`'s new i18n requirement (an extensible EN+PL
-  translation layer for UI chrome) replaces.
+- The status labels of a pending comment ("sent, waiting for the agent to read it") and the tag
+  editor's "saving…" (§9) are in the message catalog (`send_status.*`, `tag.saving`;
+  template v103, ADR 0054), in Polish and English. The static chrome is in the catalog since template v91.
+- Bubble header shows the comment time (`formatCommentTime()`): "14:32"
+  today, "yesterday 14:32", "Mar 1 14:32" older, in local time and the UI
+  language; the full ISO `ts` is the `<time>` tooltip. The UI language is
+  `localStorage["interactive-doc-lang"]` (key confirmed by the owner 2026-12-06), then `navigator.language`, then English
+  (`catalogLanguage()` for both `Intl` and the message catalog, so the formats are `pl` or `en` even when the browser language is another; `formatNumber()` groups digits and sets the decimal separator for token counts and latencies, e.g. "1,5 s" in Polish; a language switch redraws all of them without a reload, template v111; `t(key, params)` falls back to English; static chrome and dynamic strings are in the catalogs). Owner comments render with markdown `breaks`, so single
+  line breaks show; replies from the agent are unchanged. Pending and
+  confirmed bubbles use the same `bubble()` path.
+- Agent state (ADR 0049, separate from Send status): a landed owner comment
+  shows `.agent-comment-state` ("agent received", "agent working",
+  "answered", `data-comment-state`) from `comment.agent_state`. A comment
+  with no `agent_state` shows nothing. The Send status label shows only while
+  the comment is pending in the Outbox.
+- A comment with Send status `sent` stays in the Outbox until it lands in
+  `state.json`. After a reload it shows once, still as sent. The Outbox
+  retries only the entries that are not `sent`.
+- No time limit for `sent` (ADR 0017 amendment, template v102, replaces the stale
+  state of v81): a `sent` entry of any age keeps the label "sent, waiting for the
+  agent to read it" (`data-send-status="sent"`, text-amber-800, at least 4.5:1
+  on white; only a `sending` bubble is dimmed with opacity-70) until it lands
+  in `state.json`. It has no "retry" or "discard" button and no stale label;
+  the hub already stored the comment. The send time is not stored.
+- "retry now" and "copy text" on a failed pending comment carry the pending id in
+  `data-pending-id`; the handlers read it from `this.dataset`, never from an
+  interpolated `onclick` string (ADR 0051).
+- Draft (ADR 0052, separate from the Outbox). The switch is `const SENSITIVE_MODE`, from the hub env var `INTERACTIVE_DOCS_SENSITIVE`, default on. The next bullets describe the sensitive mode first, then the mode off.
+  - Sensitive mode: Draft and Outbox text stay in memory only and nothing is written to `localStorage` (owner decision 2026-12-06, template v62). `readContentJson()` and `writeContentJson()` (used only by Drafts and the Outbox) use `memoryStore`, while `readStoredJson()` and `writeStoredJson()` stay plain `localStorage` (change-viewed, auto-open, reply fold). `purgeStoredPersistence()` deletes the Draft and Outbox keys of the doc at page load.
+  - Shared store (template v97, v129): when the doc runs in its iframe, `memoryStore` is the `Map` that the index page keeps under `window[SENSITIVE_MEMORY_STORE_NAME]`, reached through `window.parent`. The name comes from the shared script `_template/sensitive-memory-store-name.js`, loaded by the index page and the doc page. `parentMemoryStore()` accepts the parent store only when `get` and `set` are functions; otherwise (doc opened alone, cross-origin parent) the doc keeps its own `Map`. A thread switch keeps Drafts and Outbox entries; a reload of the whole page loses them.
+  - Notes: `#sensitive-note` is a visible inline line "Sensitive mode: unsent text is not saved." in the second row of the sticky `#thread-bar`, after the purpose line (template v93; text from catalog key `sensitive.note`, pl and en; visible at every scroll position; the purpose line truncates first; full text in its tooltip). The Sensitive badge has a tooltip (`SENSITIVE_BADGE_HINT`: memory only, lost on reload or tab close; since template v97 a thread switch in the split pane keeps them).
+  - Failed-send banner: "not sent yet; kept only in this tab and not saved ... Use copy text to keep it" when the mode is on (`UNSENT_NOTE_MEMORY_ONLY`); "not sent yet; saved in this browser, retrying automatically" when it is off (`UNSENT_NOTE_SAVED`).
+  - Mode off: every keystroke in a comment box (`textarea[data-compose-for=<section id>]`) saves its text to `localStorage["<drafts.storage_key_prefix>:<doc slug>"]` as a map from section id to text, after `drafts.save_debounce_ms` (an empty box deletes its entry at once; `pagehide` and a hidden tab flush the pending save).
+  - Restore: `restoreDrafts()` runs at the end of `render()` and fills each empty, unfocused box, except a box whose stored Draft equals (trimmed) an unsent Outbox entry of the same section: that text shows once, in the bubble (`isUnsentOutboxText()`, template v65). A Draft is deleted when the hub confirms its comment (`discardDraftIfSent()`) or when the box is cleared. A Draft has no Send status and never shows as a comment bubble.
 - Keyboard: `Ctrl`/`Cmd`+`Enter` submits. No "edit last comment",
   no "jump to next unread", no navigation between comments.
 - Responsiveness: comment submission does its optimistic local render
@@ -342,14 +531,20 @@ implementation still exists in `_template/doc.html`.
 
 ## 6. Rich/visual content rendering
 
-- `renderMarkdown(text)` → `marked.parse()` with a custom `mdRenderer.code`
+- `renderMarkdown(text)` → `marked.parse()`, then `sanitizeHtml()` (DOMPurify
+  allow-list, vendored in `_template/vendor/purify.min.js`, ADR 0051), with a custom `mdRenderer.code`
   override: a ` ```mermaid ` fenced block becomes `<pre class="mermaid">`
   (rendered by `renderMermaid()` via `mermaid.run()`, guarded by a
   `data-mermaid-done` attribute so a re-render doesn't double-convert an
   already-rendered diagram); any other fenced block gets plain
   `bg-slate-100`/`text-slate-800` styling.
+- Strikethrough is off (template v101): `mdRenderer.del` renders `~~text~~` and `~text~` as literal tildes around the inline content (no `<del>`). Tables and task lists still render.
+- `sanitizeHtml()` removes `<script>`, inline handlers, `javascript:` URLs
+  and the `style` attribute from markdown output (comments, replies, notes,
+  tasks, previews) and from the old-version preview (`scriptsAsText()` turns
+  each `<script>` into the text `[script removed: ...]` first).
 - A raw `<script>` embedded directly in a section's `.html` (not through
-  markdown) executes via `runScripts()`, which replaces each `<script>` tag
+  markdown, and not sanitized: agent-owned content) executes via `runScripts()`, which replaces each `<script>` tag
   with a freshly created one on every re-render (browsers don't execute
   script tags set via `innerHTML` otherwise) — this is the mechanism behind
   "a live d3 chart embedded in a section." Two hard constraints this
@@ -366,13 +561,48 @@ implementation still exists in `_template/doc.html`.
 
 ## 7. History (past versions)
 
-- `historyHtml(target)` reads `target.history[]` (`{html, ts}`, newest
-  first via `.slice().reverse()`), rendered inside a collapsed-by-default
-  `<details>`.
+- `historyHtml(target)` reads `target.history[]` (`{html, ts, author?}`),
+  plus the current html as the last version (ADR 0050), newest first,
+  rendered inside a collapsed-by-default `<details>` that keeps its open
+  state across the poll re-render. Each row shows version number, time and
+  author, and has a checkbox. Two checked rows show a word-level version
+  diff (`renderDiff`, `<ins>`/`<del>`); "compare with current" picks the
+  current version as the second one.
+- Trimmed note (ADR 0050): `historyTrimmedNoteHtml(target)` puts "Older versions
+  may have been removed." (`data-history-trimmed-note`) above the diff area when
+  `target.history.length` reaches `max_entries`. `loadHistoryLimit()` reads the limit once per page
+  load from `GET /api/history?section_id=`; 0 (unlimited) never shows the note.
+- Thread search (ADR 0050): the `#thread-search-input` box (`/` focuses,
+  `Esc` clears) calls `GET /api/history?q=`, lists matches by kind
+  (section, history, comment, reply) and opens the match: a history hit opens
+  the details and marks the version row, a comment or reply hit scrolls to
+  its `data-entry-id`.
+  Below 768 px the box is at least `--touch-target-phone` (44 px) high; wider layouts are unchanged.
 - `stripScripts()` removes `<script>` tags from a historical snapshot
   before it's ever placed in the DOM, specifically so a dead chart script
   from an old version can't re-draw into a live section's same-id
   container.
+- Change marker (ADR 0055): `changeMarkerHtml(section)` puts a `.change-marker`
+  button ("updated Xm ago", at least 24 px, the WCAG 2.5.8 target size) in the section title bar when a
+  section or tab pane has history and an `html_ts` the user has not viewed;
+  `tocChangeMarkerHtml()` puts a `.toc-change-marker` chip in the contents row.
+  A click calls `viewChange()`: it stores `html_ts` in `localStorage`
+  (`interactive-doc-change-viewed:<slug>`), opens a collapsed section, shows
+  `changeDiffHtml()` (the word diff from the last history entry to the current
+  html, with a "Close changes" button) and moves focus to that button. A
+  missing or wrong-shaped stored value counts as a first visit. Colours come from
+  `--change-marker-*` custom properties.
+  Below xl the `#toc-select` dropdown appends " (updated)" to the option of a changed
+  section (`TOC_SELECT_UPDATED_SUFFIX`). The diff header wraps (`flex-wrap`) so
+  "Close changes" drops to a second line when the box is narrow. The diff keeps a
+  space at block boundaries (`BLOCK_TEXT_SELECTOR` in `htmlToText()`), so paragraphs
+  do not fuse into one word.
+- Evidence text colour: quote and inert (non-link) evidence share the custom property
+  `--evidence-text-fg` (#475569, above 4.5:1 on the reply background).
+- Narrow-width column layout: a column's min-width floor is set inline as
+  `min(<floor>, 100%)` (`COLUMN_WIDTH_SPEC`), so when the visible columns row is
+  narrower than the floor (about 375 px phones) the column fits the row instead of
+  being clipped by the row's horizontal scroll. Wider screens are unchanged.
 - Read-only — no restore/revert control exists anywhere in the UI (matches
   PRD §4.2.4's explicit "not a rollback feature").
 - Keyboard: none.
@@ -411,8 +641,20 @@ implementation still exists in `_template/doc.html`.
   `TAG_COLORS` map; `tagChips()`/`tagColor()` render `section.tags[]`
   (section-level only — never on items/tabs, unlike the two status
   fields above).
-- Editor: `tagEditorHtml()` is a small absolutely-positioned popover
-  (`<form id="tag-editor-<id>">`, toggled by `toggleTagEditor()`) with one
+- Each tag in the section header is escaped with `escapeHtml()` in `tagChips()`
+  and carries `data-tag-chip`, so a tag is always shown as text (ADR 0051).
+- A chip is `max-w-full break-all` (no `whitespace-nowrap`): a very long tag
+  wraps inside the section card, stays fully visible and does not widen the card.
+- The `+tag` button carries `max-md:inline-flex max-md:items-center max-md:justify-center`
+  with `max-md:min-h-[var(--touch-target-phone)]` and `max-md:min-w-[var(--touch-target-phone)]`:
+  below 768 px it is at least 44x44 px (Touch target principle, template v80); from 768 px up it
+  keeps the 28x16 px size.
+- The `+tag` button text is `text-slate-600` (at least 4.5:1 on white; Contrast principle, template v88); hover is `indigo-600`.
+- Contrast principle, template v100: the "+ new action" button, the "✎edit" control and the "Click to add a comment" hint (`.default-section-hint`) are `text-slate-600`; the tag popover input placeholder is `placeholder:text-slate-500`. Each is at least 4.5:1 on white.
+- Editor: `tagEditorHtml()` is a small absolutely-positioned popover (template v122: from 768 px up one row, 384 px wide, beside its `+tag` button and centred on the button row, to the right or to the left when it would leave the viewport, so it never covers the `+tag` button of the next section)
+  (`<form id="tag-editor-<id>">`, toggled by `toggleTagEditor()`, which first closes every other open
+  tag editor, so at most one is open; template v99; below 768 px it
+  is `max-md:fixed` with `left-2 right-2`, so it stays inside the viewport; template v121: `positionTagEditor()` sets `--tag-popover-top` on open, scroll and resize, so it sits 4 px under its `+tag` button, or above it when it would not fit, and keeps 8 px from the viewport edges; template v128: it also stays 4 px below the bottom of the sticky `#thread-bar` and `#pinned-note`, through `stickyBarsBottom()`) with one
   comma-separated `<input list="tag-suggestions">` (the `<datalist>` lives
   once in the page body, shared by every section's editor).
 - Optimistic echo: `pendingTags` (keyed by section id, not persisted),
@@ -423,8 +665,10 @@ implementation still exists in `_template/doc.html`.
   (server only *queues* the edit — see CONTEXT.md's "Tag" definition — the
   actual write happens agent-side).
 - Keyboard: comma-separated free text in a single input, native Enter
-  submits the small form; no tag-specific shortcuts (autocomplete chip
-  removal, etc.).
+  submits the small form. Esc closes an open editor and returns focus to its
+  `+tag` button, found by the button's `data-tag-editor-for="<section id>"` (template v123), not by DOM order; a click outside the editor closes it too (`closeOpenTagEditors()`,
+  template v86). Cancel and the `+tag` button still toggle it. No other
+  tag-specific shortcuts (autocomplete chip removal, etc.).
 
 ## 10. Actions (quick-reply buttons)
 
@@ -490,14 +734,56 @@ implementation still exists in `_template/doc.html`.
 ### 12.1 Collapse/expand persistence
 
 - `localStorage` key: `interactive-doc-collapse:<DOC_SLUG>` (`COLLAPSE_KEY`),
-  shape `{[collapseId]: {collapsed: bool, hash: string}}` — `hash` is a
-  cheap 32-bit rolling hash (`hashOf()`) of the `<details>` element's
-  current `innerHTML`.
-- `applyCollapse(container)`: if a section/item's content hash changed
-  since last stored, it is force-opened (content changed, must be seen)
-  regardless of the owner's last manual choice, and the new hash is saved;
-  otherwise the owner's stored open/closed choice wins.
-- Keyboard: none (native `<details>` toggle only).
+  shape `{[collapseId]: {collapsed: bool, seen: string}}`. `seen` is the
+  `data-content-key` the owner last saw: `contentKeyOf(s)`, a `hashOf()` of the
+  section's `html`, reply ids, `items` and `tabs` only (never of DOM, so render
+  noise cannot change it).
+- `applyCollapse(container)`: the stored `collapsed` always wins. When `seen`
+  differs from the section's `data-content-key` and the section is collapsed, the
+  `.collapse-updated-dot` (role `img`, in the summary) shows and the section stays
+  collapsed; with the "Auto-open on new reply" preference on, it opens and `seen`
+  is saved. Opening a section clears the dot. A `toggle` event only saves when
+  `el.open` differs from `el.__appliedOpen`, so a programmatic restore never
+  overwrites the state. A missing `seen` (state saved before v58) counts as seen.
+  `commitLiveCollapseIn(container)` runs before a section's html is replaced
+  (poll re-render in `renderSectionsInto()`, `selectSectionTab()`): it saves every
+  live `open` that differs from `__appliedOpen`, because a summary click flips
+  `open` at once but its `toggle` event is queued, so a re-render in between would
+  otherwise rebuild the section from the stale stored state and drop the click.
+- `#collapse-controls` (in `#new-section-panel`, right of the new-section links), native buttons, `initCollapseControls()`:
+  `#collapse-all`, `#expand-all`, `#hide-outdated` call `setSectionsCollapsed()`,
+  which saves the state of all affected sections in one write. Hide outdated
+  collapses the Resolved sections: `resolvedSectionIds()` returns the ids of
+  top-level sections whose `state.json` `resolved` is `true`
+  (`isResolvableSection(s)`: not General/Artifacts/shared note/note card). No
+  status or tag is read (ADR 0053).
+  Each resolvable section has `button.resolve-toggle` (`resolveControlHtml()`, in
+  the section summary after `+tag`; label Resolve or Unresolve; data attributes
+  `data-section-id`, `data-resolved`; handler `setSectionResolved()` updates
+  `lastState` at once and calls `PUT /api/section/resolved`; when the save fails it undoes the
+  change and writes "<section title> was not saved. The section is as before." with
+  `textContent` into `#resolve-save-error` (template v82), a `role="status"` box fixed to the bottom of the viewport (14 px, red on light red, no layout
+  shift, `pointer-events-none`) so it is visible wherever the section is; since template v92 it holds a close button
+  `button.resolve-save-error-dismiss` (24x24 px, 44x44 px at 768 px and below, the only part that takes clicks) and goes away after 8 s; the next
+  click clears it too). A Resolved section also shows
+  `[data-resolved-chip]` ("Resolved"). Hit area: 24x24 px minimum, 44x44 px at 768 px and below.
+  `#auto-open-on-reply` stores `true`/`false` in `localStorage` key
+  `coop.collapse.autoOpenOnReply`. This key is global (all threads share it, like
+  `coop.toc.collapsed`), unlike the per-doc collapse and reply-fold keys.
+  Collapse all and Hide outdated keep each section's `seen`, so an updated dot
+  survives them; Expand all marks the sections seen. Every `localStorage` reader accepts only the
+  expected shape (object for collapse state, array of strings for folded ids,
+  `true` for auto-open) and falls back to empty otherwise.
+- ToC click when the page cannot scroll further (everything collapsed):
+  `scrollToSection()` sets `requestedSectionId`; `findCurrentSectionId()` returns it
+  while it is visible and the page cannot scroll further. Wheel, touch and key
+  input clear it.
+- Reply fold: `toggleReplyFold(button)` on the `.reply-fold-toggle` button in each
+  saved comment/reply header; folded ids are kept in `localStorage` key
+  `interactive-doc-reply-fold:<DOC_SLUG>` (JSON array) and add `.reply-folded` to
+  the bubble, which hides `.reply-body`. Not part of `datumKey()`.
+- Keyboard: the controls and fold buttons are native buttons (Tab, Enter, Space);
+  summaries toggle with Enter/Space natively.
 
 ### 12.2 In-progress draft protection across a poll-driven re-render
 
@@ -543,6 +829,9 @@ implementation still exists in `_template/doc.html`.
   "Private note" badge; it never gets a comment thread, unread badge, or
   ToC entry (filtered out of `renderToc()` and out of `currentSections()`-
   based walks by construction).
+- Note Edit, Delete and Save carry the note id in an escaped `data-note-id`
+  attribute and read it from `this.dataset`; the drag handle comes from
+  `dragHandleHtml()` (ADR 0051).
 - CRUD: `submitNewNote()` → `POST /api/notes`; `editNote()`/
   `submitNoteEdit()` → `PUT /api/notes/<id>`; `deleteNote()` → `DELETE
   /api/notes/<id>` (with a native `confirm()`). No optimistic placeholder
@@ -579,8 +868,27 @@ implementation still exists in `_template/doc.html`.
   just dismissed (`sharedNoteDismissedProposalTs`) — tracked separately so
   the same proposal doesn't reopen every 2.5s tick, but a later distinct
   proposal still does.
-- Diff view: `sharedNoteDiffHtml()` uses `Diff.diffLines()` (vendored
-  jsdiff CDN), green/red line-level blocks, with a toggle
+- Pinned note (template v56): `#pinned-note`, a sticky bar above the page
+  header, filled by `renderPinnedNote()` on every `render()`. Collapsed it
+  shows the first line of `state.shared_note.text`; `togglePinnedNote()`
+  (`pinnedNoteExpanded`) expands it to the full markdown. While
+  `state.pending_shared_note_proposal` exists it shows a "Proposal pending -
+  review" button (`reviewSharedNoteProposal()`) that collapses the bar, opens the
+  edit form and scrolls to the section (the `html` `scroll-padding-top` keeps it below the
+  bars). The expanded note
+  is capped by `--pinned-note-max-height` (40vh) and, below the Tailwind `lg`
+  breakpoint, by `--pinned-note-narrow-max-height` (25vh). `renderPinnedNote()`
+  restores focus to `[data-pinned-note-toggle]` after it rebuilds the bar, so
+  Enter and Space toggle repeatedly. Hidden when the note is empty and no proposal exists.
+  Template v57: the bar sticks at `--thread-bar-height`, below `#thread-bar`;
+  `syncPinnedNoteHeight()` keeps `--pinned-note-height` equal to its height (0 when
+  hidden), and `--sticky-clearance` (thread bar + pinned note + `--thread-bar-gap`) is the
+  `html` `scroll-padding-top`.
+  The scroll-spy line itself uses max(thread bar bottom, pinned note bottom).
+- Diff view: `sharedNoteDiffHtml()` reuses `diffOps()` (the version diff of
+  ADR 0050) on word and whitespace tokens, with the same `<ins>`/`<del>`
+  "+"/"-" markers; the box (`.shared-note-diff-box`) grows to 60vh, then
+  scrolls. jsdiff is no longer loaded. A toggle
   (`sharedNoteProposalViewMode`: `"diff"|"preview"`) to a plain
   `renderMarkdown()` preview instead.
 - Draft isolation (v45 fix, the most recent change in this file as of this
@@ -668,6 +976,8 @@ implementation still exists in `_template/doc.html`.
   status one of `new|in-progress|review|done` (`TASK_STATUS` map).
   `taskStatusCountsHtml()` computes the "N new · N in-progress · ..."
   summary client-side from the polled list — no separate count endpoint.
+- The task row and its "✓ done" button carry the task id in an escaped
+  `data-task-id` attribute; the handler reads it from `this.dataset` (ADR 0051).
 - "✓ done" button (`completeTask(id)`) shown on anything not already
   `done`; removes the row optimistically before the
   `POST /api/tasks/<id>/complete {doc}` resolves — a failed POST
@@ -680,11 +990,119 @@ implementation still exists in `_template/doc.html`.
 ## 18. Listener display on the doc page itself
 
 - `#doc-listeners` (just under `#status` in the header) is set from
-  `state.listeners[]` on every `render()` call — same data shape
-  `index.html`'s doc cards already use, just read-only here: no "×" clear
-  control on this page (that stays home-page-only by design, per this
-  file's own v38 comment).
-- Keyboard: none; no interaction at all, pure text.
+  `state.listeners[]` by `renderListeners()` on every `render()` call (ADR 0011, 0056).
+  Each **Listener** is a `.doc-listener` mark plus a sibling `button.stop-listener`
+  (aria-label "Stop agent <agent_id>", glyph x). The button posts the same
+  `POST /api/listeners/clear` as the home x, for this thread and that agent, and is
+  disabled until the call ends. The list is the same for every **Listener**; with none,
+  `.no-listeners` says "no agent watches this thread". Texts: catalog keys
+  `listeners.label`, `listeners.none`, `listeners.stop`, `listeners.silent_item`, `listeners.stopped`, `listeners.stop_failed`, `listeners.stop_all`, `listeners.more_hint` (en, pl).
+  The result is announced in the visually hidden `#listener-status` (`role="status"`).
+  Focus: if the stop button had focus when clicked, it moves to another stop button (or the
+  search box) after a stop, and returns to the same button after a failed stop.
+  At 768 px and below the button is at least 44 px high and wide.
+  Template v116: `#thread-bar-stop-listeners` in the sticky `#thread-bar` shows the stop glyph and the
+  **Listener** count, is hidden while none listens, and stops every **Listener** of the thread through the
+  same call (aria-label "Stop agent <agent_id>" for one, "Stop all N agents" for several: catalog keys
+  `listeners.stop`, `listeners.stop_all`, en and pl). At 768 px and below it is at least 44 px high and wide;
+  it is disabled while a stop call runs; after the last stop focus moves to the search box.
+  Template v124: a failed stop (a non-2xx answer or a network error) also shows the `listeners.stop_failed` text in the
+  dismissable `#resolve-save-error` message, so sighted users see it as well as the status region.
+  Template v125: `#doc-listeners-more` (under the capped list) shows `listeners.more_hint` ("Agents: N. Scroll the list to see all.",
+  en and pl) while the list holds more entries than fit; it is rechecked after every render and on window resize and is hidden otherwise.
+  Template v126: a stopped **Listener** stays hidden when a `GET /api/state` response requested before the clear call returned still lists it
+  (`dropStoppedListeners()`); a response requested after the clear is trusted, so an agent that registers again shows at the next poll.
+  Template v131: the hand-over stop button also remembers the stop (`rememberStoppedListener()`) and `poll()` ignores a state response older
+  than one already applied, so an older slow response cannot show the stopped agent again.
+  A failed hand-over stop (a non-2xx answer or a network error) keeps the agent and shows `listeners.stop_failed` in `#resolve-save-error`, like the list stop.
+  Template v132: the `#resolve-save-error` message is dismissed by its close button or by Escape; both move focus to the
+  Resolve toggle of the section that failed (`dismissResolveSaveError()`). The auto-dismiss timer stops while the message
+  is hovered or has focus, and restarts for the full time when both end. Escape is ignored when the event was already
+  handled or comes from an input, textarea or editable element. `render()` gives focus back to the Resolve toggle of a
+  section when a poll rebuilt the section while its toggle had focus.
+- A silent agent (ADR 0049) shows grey as "<agent> - silent for N min"
+  (`data-silent="true"`); an in-progress mark shows "agent silent for N min"
+  (`.agent-silent-status`) when every listener is silent. A new heartbeat
+  restores both on the next poll. `index.html` uses the same texts.
+- Keyboard: the stop buttons are in the tab order; Enter or Space stops the agent.
+
+## 18b. Agent instructions (ADR 0056)
+
+- `#agent-instructions` (under the toolbar panel) holds a toggle button
+  `#agent-instructions-toggle` (`aria-expanded`, `aria-controls`) and a hidden
+  panel `#agent-instructions-panel`. Opening the panel loads
+  `GET /api/agent-instructions`; the panel keeps unsaved edits when closed and
+  re-opened.
+- The panel is built with DOM nodes and `textContent` (no HTML from a variant
+  reaches `innerHTML`). It lists variants (`button[data-variant-id]`, the
+  active one carries `[data-active-badge]`), and edits the selected variant:
+  name, text and one textarea per hook event (`[data-hook-event]`).
+- Buttons: New variant, Make active, Delete, Save. Save sends the whole list
+  with `PUT /api/agent-instructions`; an empty name is refused in the page
+  with a message. `#agent-instructions-status` (`role="status"`) shows
+  Unsaved / Saved / Save failed.
+- With two or more variants, two selects (`select[data-compare]`) pick
+  variant A and B; `#agent-instructions-diff` shows their **Version diff**
+  (`sharedNoteDiffHtml()`: text plus hook texts).
+- Size limits come from `limits` in the `GET /api/agent-instructions` answer
+  (`config.yaml`, section `agent_instructions`). The name input, the text
+  textarea and the hook textareas get `maxlength` from `max_name_length`,
+  `max_text_length` and `max_hook_text_length`; an attribute is set only when
+  the limit is a number. `#instr-new` is disabled when the list holds
+  `max_variants` variants, and `#instr-limit-hint` (`instructions.limit_reached`)
+  says why. The hint is a status region (`role="status"`), and `#instr-new`
+  carries `aria-describedby="instr-limit-hint"` while it is disabled (template
+  v133).
+- Touch targets are at least 44 px at 768 px and below, 24 px above; the
+  focus outline is 2 px indigo. All labels come from the `instructions.*`
+  catalog keys (en, pl).
+
+### Hand-over controls (ADR 0056)
+
+- `#hand-over` (under `#doc-listeners`): `#start-fresh-agent` toggles `#onboarding-box`
+  (`aria-expanded` follows it). The box holds the read-only `#onboarding-command`
+  (filled from `GET /api/onboarding`), `#copy-onboarding` that copies it, `#copy-status`
+  (`role=status`, shows "Copied" for 1.5 s after a copy) and a paste hint
+  ("Paste this command into the new agent.", `handover.paste_hint`).
+- `#hand-over-help` is a permanent one-line help text under the controls
+  (`handover.help`): hand over asks the running agent to refresh the shared note, review
+  the proposal, then stop that agent; start fresh agent gives a command for the new agent.
+- `#hand-over-actions` holds the action buttons; `#hand-over-status` (`role=status`) is
+  hidden when `state.hand_over` is empty. Otherwise it shows an icon (`aria-hidden`) and
+  the text, with `data-hand-over-state` and a tint:
+  - `pending`: hourglass icon, sky tint (left border, background and text).
+  - `done`: check mark icon, emerald tint. Text asks for a note review when a note
+    proposal is pending, else says no proposal is pending.
+  - `timed_out`: warning icon, amber tint, "Hand-over from X timed out: no answer."
+- Other listeners (every live listener that is not the `hand_over` agent) get one button:
+  - no hand-over open, or the open one is not pending: `[data-hand-over-start]`
+    ("Hand over from X", `POST /api/hand-over`);
+  - a hand-over is pending for another agent: `[data-hand-over-stop]` ("Stop X");
+  - the listener is silent: `[data-hand-over-stop]` only ("Skip hand-over and stop X").
+  A stop button clears the listener through `POST /api/listeners/clear`.
+- The listener of the open hand-over gets buttons by state:
+  - `pending`: `[data-hand-over-stop]` "Skip note and stop X" with a two-click confirm.
+    The first click arms it (label "Stop X now? Click again to confirm", keyboard focus
+    stays on the button); a second click stops the agent. It disarms by itself after 5 s, and at once on a click elsewhere, focus moving to another
+    control (the language switcher excepted) or Escape; a rebuilt hand-over button keeps keyboard focus.
+    The armed button has class `hand-over-armed` and `data-armed="true"` (red border and
+    red text, #b91c1c, 6.5:1 on white), and its label is also written to the sr-only
+    `#hand-over-armed-status` (`role=status`); the region is written only when its text changes and is emptied when it disarms.
+  - `done` with a pending note proposal: `[data-hand-over-review]` (opens the proposal
+    diff) and `[data-hand-over-stop]` "Skip note and stop X" (no confirm).
+  - `done` without a proposal (note accepted or none): `[data-hand-over-stop]` "Stop X".
+  - `timed_out`: `[data-hand-over-start]` "Hand over again from X" and
+    `[data-hand-over-stop]` "Stop X".
+- Buttons are at least 44 px high at 768 px and below; text is in the catalog (`handover.*`, en and pl).
+- Two stop controls, one action. `[data-hand-over-stop]` (hand-over row) and `button.stop-listener` (Listener list, section 18) both
+  carry `data-agent`, post `POST /api/listeners/clear` with `{doc, agent_id}` and are at least 44 px high at 768 px and below. They differ on purpose:
+  - Selector: `[data-hand-over-stop]` belongs to the hand-over flow and has `data-hand-over-start` and `data-hand-over-review` siblings;
+    `button.stop-listener` is the plain stop of the Listener list. The selectors stay separate so a test can tell the flows apart.
+  - Label and style: `[data-hand-over-stop]` is a text button ("Stop X", "Skip note and stop X", "Skip hand-over and stop X") styled as the other
+    hand-over buttons, because it ends a hand-over and may need the note skipped first; `button.stop-listener` is the compact x with the label
+    "Stop agent X" in `aria-label`.
+  - Confirm and failure: only `[data-hand-over-stop]` has the two-click confirm while a hand-over is pending; only `button.stop-listener` shows the
+    failed-stop message (`#resolve-save-error`) and announces the result in `#listener-status`.
 
 ## 19. Doc group badge
 
@@ -708,14 +1126,14 @@ above:
   overlapping in-flight requests rather than fewer, prioritized ones.
 - **Full iframe reload on every thread switch** (§1.2) — no cached/warm
   doc view, no shared app shell between threads; CDN scripts (Tailwind,
-  d3, marked, mermaid, jsdiff — §3) are refetched/reparsed by the browser
+  d3, marked, mermaid — §3) are refetched/reparsed by the browser
   cache at best, re-executed at minimum, on every single switch.
 - **No retry/offline queue** for a failed comment/tag/note/task POST
   (§5, §9, §13, §17) beyond the next natural poll reconciling it — a
   genuinely failed write (not just slow) can leave an optimistic echo
   stuck indefinitely with no visible error.
 - **Fixed-width, non-reflowing layout at multiple levels**: home page's
-  `w-96` left pane (§1.1), doc page's `max-w-6xl` body and column
+  `w-96` left pane (§1.1), doc page's body (fills the width beside the contents panel; prose blocks capped at `--reading-line-max`, 100ch; long section prose in two columns when its card is at least 1200 px wide) and column
   `min-width` floors that trigger horizontal scrolling rather than
   reflow (§4.4), and the ToC/metrics/tasks panel hidden entirely below the
   `xl` breakpoint (§4.5, §16, §17) — there is effectively no mobile/narrow-

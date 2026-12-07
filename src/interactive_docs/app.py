@@ -25,6 +25,9 @@ subdirectory of DATA_DIR (see the code/data split note below):
                                      creates/advances tasks (new/in-progress/review) through
                                      POST /api/tasks and POST /api/tasks/{id}/status; only the
                                      browser may set "done", via POST /api/tasks/{id}/complete
+  <DATA_DIR>/<slug>/agent_instructions.json  that doc's owner-written agent instructions (ADR 0056),
+                                     a list of variants with one active; written only through
+                                     PUT /api/agent-instructions, read by the agent through GET
   <DATA_DIR>/<slug>/attachments/   agent-authored files, written directly by Claude
                                      Code via its own file-edit tool (same convention as
                                      state.json), never through an HTTP route -- served
@@ -55,13 +58,13 @@ to watch a whole category of docs without knowing each one's slug ahead of time:
                                               listeners.json, but for "watching this group"
 
 See the individual route modules (routes_docs, routes_comments,
-routes_actions, routes_notes, routes_tasks, routes_attachments, groups) for
-the endpoint list -- this module only wires them together.
+routes_actions, routes_notes, routes_tasks, routes_attachments,
+routes_agent_instructions, groups) for the endpoint list -- this module only wires them together.
 
 All other GET requests serve static files: "/", "/index.html", "/archive",
-"/archive.html" come from CODE_DIR, "/_template/..." is mounted from
-CODE_DIR/_template, and any other path is served from DATA_DIR (see the
-code/data split note below) via a catch-all route, 404ing if it doesn't
+"/archive.html", "/favicon.ico" (the SVG file favicon.svg) come from CODE_DIR,
+"/_template/..." is mounted from CODE_DIR/_template, and any other path is served from
+DATA_DIR (see the code/data split note below) via a catch-all route, 404ing if it doesn't
 resolve to a real file inside DATA_DIR.
 
 Usage: python3 -m interactive_docs.app [port] [directory], or `uvicorn
@@ -70,7 +73,7 @@ vars below, not argv). Binds to 127.0.0.1 only -- this is a single-user local
 tool, not a service.
 
 Code vs. data split: the mechanism (this package, start-hub.sh, index.html,
-archive.html, _template/) lives in CODE_DIR, always the repo root above
+archive.html, favicon.svg, _template/) lives in CODE_DIR, always the repo root above
 src/interactive_docs/ -- that part is meant to be publishable (e.g. a public
 GitHub repo). Every actual doc (its content: work content, comments, etc.)
 lives in DATA_DIR instead, which defaults to CODE_DIR (today's behavior,
@@ -93,7 +96,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from interactive_docs import (
     groups,
+    hand_over,
+    history,
     routes_actions,
+    routes_agent_instructions,
     routes_attachments,
     routes_comments,
     routes_docs,
@@ -119,7 +125,7 @@ async def sensitive_cache_control(request: Request, call_next):
     if path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     elif (
-        path not in ("/", "/index.html", "/archive.html", "/archive")
+        path not in ("/", "/index.html", "/archive.html", "/archive", "/favicon.ico")
         and not path.startswith("/_template/")
         and not path.endswith("/doc.html")
     ):
@@ -148,9 +154,12 @@ async def _validation_error_handler(request: Request, exc: RequestValidationErro
 
 app.include_router(groups.router)
 app.include_router(routes_comments.router)
+app.include_router(hand_over.router)
 app.include_router(routes_actions.router)
+app.include_router(history.router)
 app.include_router(routes_notes.router)
 app.include_router(routes_tasks.router)
+app.include_router(routes_agent_instructions.router)
 app.include_router(routes_attachments.router)
 
 # _template/ (doc.html's own CSS/JS-free single-file template) is part of the

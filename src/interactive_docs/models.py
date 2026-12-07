@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
 
@@ -64,6 +64,24 @@ class CommentEntry(BaseModel):
     id: str | None = None
     text: str
     ts: str | None = None
+    agent_state: str | None = None
+    agent_state_ts: str | None = None
+
+
+class EvidenceItem(BaseModel):
+    """One piece of evidence on a reply (ADR 0055): a link and/or a section id,
+    with an optional short quote. At least one of `url` and `section_id`."""
+
+    model_config = ConfigDict(extra="allow")
+    url: str | None = None
+    section_id: str | None = None
+    quote: str | None = None
+
+    @model_validator(mode="after")
+    def _needs_a_source(self):
+        if not bool(self.url) and not bool(self.section_id):
+            raise ValueError("evidence needs url or section_id")
+        return self
 
 
 class ReplyEntry(BaseModel):
@@ -71,7 +89,7 @@ class ReplyEntry(BaseModel):
 
     `id` is optional: a reply predating the id field has none -- that's the
     "foreign/legacy reply" case from ADR 0014, kept parseable but never
-    counted as read/unread (see _collect_reply_ids in storage.py).
+    counted as read/unread (see collect_reply_ids in storage.py).
     """
 
     model_config = ConfigDict(extra="allow")
@@ -84,6 +102,14 @@ class ReplyEntry(BaseModel):
     # repo convention rather than relying on this class's own
     # `extra="allow"` escape hatch.
     kind: str | None = None
+    evidence: list[EvidenceItem] | None = None
+
+    @field_validator("evidence", mode="before")
+    @classmethod
+    def _filter_evidence(cls, value):
+        if value is None:
+            return None
+        return _drop_invalid(value, EvidenceItem)
 
 
 # The other ADR-0014 legacy shape: a doc from an even older template storing
@@ -107,6 +133,15 @@ class AwaitingUserInput(BaseModel):
     note: str | None = None
 
 
+class HistoryEntry(BaseModel):
+    """ADR 0009, author added by ADR 0050."""
+
+    model_config = ConfigDict(extra="allow")
+    html: str = ""
+    ts: str | None = None
+    author: str | None = None
+
+
 class DocTarget(BaseModel):
     """A commentable node in state.json: a section, item, or tab pane.
 
@@ -122,12 +157,17 @@ class DocTarget(BaseModel):
     id: str
     title: str | None = None
     html: str | None = None
+    html_author: str | None = None
+    html_ts: str | None = None
+    history: list[HistoryEntry] | None = None
     comments: list[CommentEntry] = Field(default_factory=list)
     replies: list[AnyReply] = Field(default_factory=list)
     tags: list[str] | None = None
     discussion_status: str | None = None
     implementation_status: str | None = None
     awaiting_user_input: "AwaitingUserInput | None" = None
+    resolved: bool | None = None
+    resolved_ts: str | None = None
     items: list["DocTarget"] | None = None
     tabs: list["DocTarget"] | None = None
 
@@ -200,6 +240,7 @@ class ListenerEntry(BaseModel):
     model_config = ConfigDict(extra="allow")
     agent_id: str
     registered_at: str | None = None
+    last_seen: str | None = None
 
 
 class ActionEntry(BaseModel):
@@ -330,7 +371,7 @@ class TagRequestLine(BaseModel):
     """The "tag_request" control line appended to comments.jsonl by /api/tags.
 
     `template_version` (not `version` -- DocState's own `version` field means
-    something unrelated, see storage._template_version's docstring) is the
+    something unrelated, see storage.template_version's docstring) is the
     _template/doc.html header version in effect at the moment this line was
     appended, so a long-running agent session can notice a jump in-stream and
     know its view of the protocol may be stale. Optional: a line appended
@@ -369,6 +410,28 @@ class StopListeningLine(BaseModel):
     shared_note: str | None = None
 
 
+class HandOverRequestLine(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    type: str = "hand_over_request"
+    doc: str
+    agent_id: str
+    text: str
+    id: str
+    ts: str
+    template_version: int | None = None
+    shared_note: str | None = None
+
+
+class HandOverAnswerLine(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    type: str = "hand_over_answer"
+    doc: str
+    agent_id: str
+    request_id: str
+    id: str
+    ts: str
+
+
 # ---------------------------------------------------------------------------
 # API request bodies. Fields that the original hand-rolled handlers validated
 # themselves (non-empty after strip, etc.) stay Optional here on purpose --
@@ -383,6 +446,7 @@ class StopListeningLine(BaseModel):
 class CreateDocRequest(BaseModel):
     title: str | None = None
     group: str | None = None
+    language: str | None = None
 
 
 class CreateGroupRequest(BaseModel):
@@ -390,6 +454,11 @@ class CreateGroupRequest(BaseModel):
 
 
 class ListenRequest(BaseModel):
+    doc: str | None = None
+    agent_id: str | None = None
+
+
+class HeartbeatRequest(BaseModel):
     doc: str | None = None
     agent_id: str | None = None
 
@@ -410,6 +479,13 @@ class ClearAwaitingRequest(BaseModel):
 
     doc: str | None = None
     section_id: str | None = None
+
+
+class SetSectionResolvedRequest(BaseModel):
+    doc: str | None = None
+    section_id: str | None = None
+    resolved: bool | None = None
+    agent_id: str | None = None
 
 
 class ArchiveDocRequest(BaseModel):
@@ -446,8 +522,8 @@ class PostCommentRequest(BaseModel):
     """Body for POST /api/comment.
 
     `extra="allow"` is load-bearing here, not cosmetic: the browser also
-    carries `new_item_title` (sub-thread), `new_section_title` (new top-level
-    section), and/or `parent_comment_id` (which comment a sub-thread was
+    carries `new_item_title` (legacy sub-thread, no longer sent), `new_section_title` (new top-level
+    section), and/or `parent_comment_id` (which comment a legacy sub-thread was
     spawned from) on this same endpoint -- the whole body, known fields and
     these extras alike, gets appended to comments.jsonl verbatim, exactly as
     the original handler's plain dict-based approach did.
@@ -482,10 +558,18 @@ class PostReplyRequest(BaseModel):
     `implementation_status`/`awaiting_user_input` is present (a status-only
     call with no reply appended) -- see routes_comments.py's `post_reply`.
 
+    `comment_id`/`comment_state` (adr/0049) address one landed comment of
+    the target: `comment_state` is "working" or "answered"; a `comment_id`
+    with `text` and no `comment_state` means "answered".
+
     `kind` (adr/0047) is a plain optional passthrough string, not
     presence-sensitive like `implementation_status`/`awaiting_user_input`:
     there is no "clear kind" use case, only set-or-not-set. Omitted or
     `None` means an ordinary reply, same as before this field existed.
+
+    `evidence` (adr/0055) is an optional list of EvidenceItem; an item with
+    neither `url` nor `section_id` is rejected with 400. Omitted, `null` or
+    empty means no evidence.
     """
 
     doc: str | None = None
@@ -495,6 +579,9 @@ class PostReplyRequest(BaseModel):
     implementation_status: str | None = None
     awaiting_user_input: "AwaitingUserInput | None" = None
     kind: str | None = None
+    evidence: list[EvidenceItem] | None = None
+    comment_id: str | None = None
+    comment_state: str | None = None
 
 
 class PutSharedNoteRequest(BaseModel):
@@ -553,7 +640,7 @@ class SetTagsRequest(BaseModel):
     doc: str | None = None
     section_id: str | None = None
     tags: list[str] | None = None
-    id: str | None = None
+    id: Any = None
 
 
 class SetActionRequest(BaseModel):
@@ -609,8 +696,17 @@ class PostSectionRequest(BaseModel):
     agent_id: str | None = None
 
 
+class PutSectionHtmlRequest(BaseModel):
+    """ADR 0048."""
+
+    doc: str | None = None
+    section_id: str | None = None
+    html: str | None = None
+    agent_id: str | None = None
+
+
 class PostItemRequest(BaseModel):
-    """Body for POST /api/item (ADR 0030) -- creates a new item nested under
+    """Body for POST /api/item (ADR 0030; agent-only, the browser no longer creates nested items) -- creates a new item nested under
     `parent_id` (any existing section/item id anywhere in the doc). `id` is
     always server-generated, same as PostSectionRequest. `agent_id` (ADR 0031)
     is optional, same convention as PostReplyRequest.
@@ -699,3 +795,60 @@ class MetricsSummary(BaseModel):
     doc: str
     agents: dict[str, AgentMetricsSummary] = {}
     aggregate: MetricsAggregate = MetricsAggregate()
+
+
+class UnlandedComment(BaseModel):
+    id: str
+    section_id: str
+    text: str
+    ts: str | None = None
+
+
+class HistoryMatch(BaseModel):
+    kind: str
+    section_id: str
+    section_title: str | None = None
+    index: int | None = None
+    id: str | None = None
+    snippet: str
+    ts: str | None = None
+    author: str | None = None
+
+
+class HistorySearchResponse(BaseModel):
+    doc: str
+    q: str
+    matches: list[HistoryMatch]
+
+
+class HistoryVersionResponse(BaseModel):
+    doc: str
+    section_id: str
+    index: int
+    html: str
+    ts: str | None = None
+    author: str | None = None
+
+
+class HistoryVersionSummary(BaseModel):
+    index: int
+    ts: str | None = None
+    author: str | None = None
+
+
+class HistoryListResponse(BaseModel):
+    doc: str
+    section_id: str
+    max_entries: int
+    versions: list[HistoryVersionSummary]
+
+
+class HandOverStartRequest(BaseModel):
+    doc: str | None = None
+    agent_id: str | None = None
+
+
+class HandOverAnswerRequest(BaseModel):
+    doc: str | None = None
+    hand_over_id: str | None = None
+    agent_id: str | None = None

@@ -105,7 +105,8 @@ The owner lands on a single hub page that lists every ongoing thread. Each threa
 * whether it has unread replies
 * how many sections carry each of the tags done / in progress / waiting for a reply (the free-text tag counts)
 * a second row counting how many sections are at each fixed work status — not started / queued / in progress / finished (the agent-set work-status counts)
-* which agents are currently watching it
+* which agents are currently watching it; an agent that sent no heartbeat for 2 minutes shows grey as "silent for N min", and in-progress marks of a silent agent read "agent silent for N min"
+* on each of the owner's comments, the agent state: received, working or answered
 * a button to archive it. 
 
 The list is sorted so that whatever was touched most recently — by either side — appears at the top. The page keeps itself up to date on its own, without needing a
@@ -187,6 +188,16 @@ is given a timestamp by the server at the moment it's recorded — never left
 blank, never set by the browser — so sorting newest-first never needs a
 separate tie-break rule for a missing timestamp.
 
+Text the owner types in a comment box is kept in the browser while it is
+not sent (not in sensitive mode, see below). After a reload, a browser crash or a closed tab, each comment box
+comes back with its text. The text is dropped when the owner clears the box or
+sends the comment. This kept text is a draft, not a sent comment, and it is
+kept apart from the comments waiting to be delivered. In sensitive
+mode the text stays in memory only and does not come back after a reload (ADR
+0052). Sensitive mode is the hub env var `INTERACTIVE_DOCS_SENSITIVE`, read at
+hub start; the default is on, so the text is kept across reloads only when the
+hub starts with `INTERACTIVE_DOCS_SENSITIVE=0`.
+
 The owner can add a new section directly from the page itself, by
 using a simple "add" control, giving it a title, and letting the agent pick
 it up from there. 
@@ -209,6 +220,20 @@ collapsed, read-only historical snapshot. The owner can view this previous
 content alongside the current version — but this is a historical record
 only, not a rollback or undo feature: the system does not automatically
 restore or revert a section to an earlier state.
+
+The owner can list the versions of a section (number, time, author),
+select two of them and see a word-level diff, and search a thread for a
+word across current content, previous versions, comments and replies.
+Opening a search result takes the owner to the match. The agent has the same
+search and can read one version by section id and index. The owner does not
+configure retention; it is a hub setting (unlimited by default).
+
+When the agent rewrites a section, the section shows an "updated Xm ago"
+marker in its title bar and an "updated" chip in the contents list. One click
+on the marker shows the word diff from the previous version to the current
+one, and clears the marker (the owner's own action clears it, not the poll).
+A reply may carry evidence (links, section ids, short quotes) that the owner
+can check from the reply; a section link opens that section inside the page.
 
 
 ### 4.2.5 Tracking the status of a discussion and of the work itself
@@ -296,7 +321,18 @@ edit, or has deliberately expanded or collapsed a section, the page keeps
 updating the parts that changed elsewhere without disturbing what the owner
 is actively doing. Collapsed/expanded state of each section is also
 remembered between visits, so the owner's reading layout doesn't reset every
-time they come back.
+time they come back, and a change elsewhere on the page never resets it.
+
+Above the sections, the owner has four controls: "Collapse all" and "Expand
+all" (one click each), "Hide outdated" (collapses every Resolved section; the owner
+marks a section Resolved with the Resolve button in its title bar, and Unresolve
+undoes it; General, Artifacts and the shared note have no Resolve button; an
+agent reply in a Resolved section reopens it and shows the updated dot), and an
+"Auto-open on new reply" checkbox. A new agent reply never opens a collapsed
+section by itself: the section gets a small "updated" dot (not the same as an
+unread reply) that says it changed, and opening it clears the dot. With "Auto-open on new reply" on, a collapsed
+section opens instead. Each reply can be folded to its header, and stays
+folded between visits.
 
 ### 4.2.12 Private notes, kept away from the agent
 
@@ -333,11 +369,16 @@ mentioned in.
 
 An agent can also propose a rewrite of the shared note itself, rather than
 only reading it. When a proposal is waiting, the owner sees it highlighted
-the next time they open the note to edit it, with a line-by-line comparison
+the next time they open the note to edit it, with a word-by-word comparison
 against the current text (or, if preferred, a plain preview of the proposed
 text instead). The owner can accept it as-is, edit it further before saving,
 or dismiss it; nothing changes until the owner actually saves, and a
 dismissed proposal does not keep reappearing.
+
+A pinned bar at the top of the page keeps the shared note in view at every
+scroll position. Collapsed, it shows one line of the note. One click expands
+it to the full text. While a proposal is waiting, the bar shows a "Proposal
+pending - review" button that opens the proposal and scrolls to it.
 
 ### 4.2.14 Pasting a screenshot into what you're writing
 
@@ -361,6 +402,19 @@ the owner has arranged their columns, listing every section with how long
 ago it last got a reply, a dot marking anything unread or waiting on the
 owner's input, and any tags/work-status it carries. Clicking an entry jumps
 straight to that section, opening it first if the owner had collapsed it.
+The table of contents sits in its own column beside the thread and never
+covers any part of it; the owner can hide it, and that choice is remembered.
+
+A slim bar stays at the top of the page while scrolling. It shows the
+thread's title, a one-line purpose, and
+the section the owner is currently reading. That section is also highlighted
+in the table of contents. The purpose is the first line of prose in the
+shared note, shown without markdown marks. The agent instructions tell agents
+to write that line as one plain sentence saying what the thread is for. The
+purpose is left out while the collapsed shared-note bar already shows the same
+line. On a narrow window, where the table of contents is
+not shown, the bar offers a jump list instead. Sections nobody has touched
+(General, Artifacts) start collapsed once the thread has other sections, so real content starts near the top. Clicking such a section's heading opens it, which is how the owner starts a first comment there. On reload the section stays collapsed while the remembered state is collapsed, even after a comment, reply, item or tab made it no longer untouched. A new reply, item or tab shows the updated dot on it, unless the owner turned on auto-open on new reply, which opens it. Otherwise it opens when the owner clicks its heading, clicks its table-of-contents entry, opens a change diff or a search hit inside it, restores a Draft into it, or uses Expand all.
 
 ### 4.2.16 Seeing how an agent is doing on this thread
 
@@ -420,7 +474,13 @@ The product needs an extensible translation layer for its static UI chrome
 — labels, buttons, headings, and the like — not for free-text content the
 owner or the agent writes (comments, replies, section/note content, which
 stay exactly as typed). English and Polish are both supported at launch,
-and the owner's language choice is persisted in `localStorage`. Which
+and the owner's language choice is persisted in `localStorage` (the key
+`interactive-doc-lang` used for the comment time is confirmed by the owner
+2026-12-06). The message catalog mechanism exists (`pl` and `en`, English
+fallback, see ADR 0054); the static chrome strings and the dynamic strings
+(status labels, errors, toasts, counts with Polish plurals) are in it;
+guard tests keep it so (`tests/test_0054_catalog_keys.py`,
+`tests/test_0054_no_hard_coded_visible_strings.py`; see `agents/TESTING.md`). Which
 translation library or approach to use is left to the implementer's
 judgment. This replaces today's ad-hoc, inconsistent mixing of English and
 Polish strings directly in the UI chrome (documented concretely in

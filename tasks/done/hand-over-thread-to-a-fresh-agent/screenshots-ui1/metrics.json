@@ -1,0 +1,1280 @@
+{
+ "en-1440": {
+  "idle": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 386,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Hand over from agent-old",
+     "w": 164,
+     "h": 26,
+     "right": 557,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "copied_label": "Copy command",
+  "clip_ok": true,
+  "onboarding": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 386,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Hand over from agent-old",
+     "w": 164,
+     "h": 26,
+     "right": 557,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "onboarding-command",
+     "text": "Read http://127.0.0.1:54508/api/instruct",
+     "w": 1074,
+     "h": 74,
+     "right": 1346,
+     "contrast": 14.63,
+     "fs": "12px"
+    },
+    {
+     "id": "copy-onboarding",
+     "text": "Copied",
+     "w": 70,
+     "h": 36,
+     "right": 1424,
+     "contrast": 6.29,
+     "fs": "16px"
+    }
+   ]
+  },
+  "status_attrs": [
+   "status",
+   null
+  ],
+  "pending": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 386,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip note and stop agent-old",
+     "w": 182,
+     "h": 26,
+     "right": 576,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Hand-over to agent-old pending: the agen",
+     "w": 396,
+     "h": 16,
+     "right": 979,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "focus_outline": [
+   "Skip note and stop agent-old",
+   "solid",
+   "2px",
+   "rgb(79, 70, 229)"
+  ],
+  "done": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 386,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Review proposed note",
+     "w": 144,
+     "h": 26,
+     "right": 537,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip note and stop agent-old",
+     "w": 182,
+     "h": 26,
+     "right": 727,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "agent-old answered. Review the proposed ",
+     "w": 271,
+     "h": 16,
+     "right": 1006,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "review_visible_diff": [
+   "⠿\nNotatka wspólna\nSeen by Claude\n\nPinned note the agent always reads -- not private, not a comment thread.\n\nClaude proposed an update to this note 0h00 -- edit below, then Save to accept it (optionally changed)\nShow preview\nremoved added\nOldFresh note.\nSave\nCancel\nLast saved 0h00\n📎",
+   true
+  ],
+  "timedout": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 386,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip note and stop agent-old",
+     "w": 182,
+     "h": 26,
+     "right": 576,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Hand-over from agent-old timed out: no a",
+     "w": 273,
+     "h": 16,
+     "right": 856,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 386,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip hand-over and stop agent-old",
+     "w": 215,
+     "h": 26,
+     "right": 609,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent_btn": "Skip hand-over and stop agent-old",
+  "after_stop_listeners": "1/0",
+  "console_errors": []
+ },
+ "en-768": {
+  "idle": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Hand over from agent-old",
+     "w": 164,
+     "h": 26,
+     "right": 301,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "copied_label": "Copy command",
+  "clip_ok": true,
+  "onboarding": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Hand over from agent-old",
+     "w": 164,
+     "h": 26,
+     "right": 301,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "onboarding-command",
+     "text": "Read http://127.0.0.1:54508/api/instruct",
+     "w": 658,
+     "h": 74,
+     "right": 674,
+     "contrast": 14.63,
+     "fs": "12px"
+    },
+    {
+     "id": "copy-onboarding",
+     "text": "Copied",
+     "w": 70,
+     "h": 36,
+     "right": 752,
+     "contrast": 6.29,
+     "fs": "16px"
+    }
+   ]
+  },
+  "status_attrs": [
+   "status",
+   null
+  ],
+  "pending": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip note and stop agent-old",
+     "w": 182,
+     "h": 26,
+     "right": 320,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Hand-over to agent-old pending: the agen",
+     "w": 396,
+     "h": 16,
+     "right": 723,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "focus_outline": [
+   "Skip note and stop agent-old",
+   "solid",
+   "2px",
+   "rgb(79, 70, 229)"
+  ],
+  "done": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Review proposed note",
+     "w": 144,
+     "h": 26,
+     "right": 281,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip note and stop agent-old",
+     "w": 182,
+     "h": 26,
+     "right": 471,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "agent-old answered. Review the proposed ",
+     "w": 271,
+     "h": 16,
+     "right": 750,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "review_visible_diff": [
+   "⠿\nNotatka wspólna\nSeen by Claude\n\nPinned note the agent always reads -- not private, not a comment thread.\n\nClaude proposed an update to this note 0h00 -- edit below, then Save to accept it (optionally changed)\nShow preview\nremoved added\nOldFresh note.\nSave\nCancel\nLast saved 0h00\n📎",
+   true
+  ],
+  "timedout": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip note and stop agent-old",
+     "w": 182,
+     "h": 26,
+     "right": 320,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Hand-over from agent-old timed out: no a",
+     "w": 273,
+     "h": 16,
+     "right": 600,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 26,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip hand-over and stop agent-old",
+     "w": 215,
+     "h": 26,
+     "right": 353,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent_btn": "Skip hand-over and stop agent-old",
+  "after_stop_listeners": "1/0",
+  "console_errors": []
+ },
+ "en-375": {
+  "idle": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 44,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Hand over from agent-old",
+     "w": 164,
+     "h": 44,
+     "right": 301,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "copied_label": "Copy command",
+  "clip_ok": true,
+  "onboarding": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 44,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Hand over from agent-old",
+     "w": 164,
+     "h": 44,
+     "right": 301,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "onboarding-command",
+     "text": "Read http://127.0.0.1:54508/api/instruct",
+     "w": 265,
+     "h": 74,
+     "right": 281,
+     "contrast": 14.63,
+     "fs": "12px"
+    },
+    {
+     "id": "copy-onboarding",
+     "text": "Copied",
+     "w": 70,
+     "h": 44,
+     "right": 359,
+     "contrast": 10.35,
+     "fs": "16px"
+    }
+   ]
+  },
+  "status_attrs": [
+   "status",
+   null
+  ],
+  "pending": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 44,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip note and stop agent-old",
+     "w": 182,
+     "h": 44,
+     "right": 320,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Hand-over to agent-old pending: the agen",
+     "w": 343,
+     "h": 32,
+     "right": 359,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "focus_outline": [
+   "Skip note and stop agent-old",
+   "solid",
+   "2px",
+   "rgb(79, 70, 229)"
+  ],
+  "done": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 44,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Review proposed note",
+     "w": 144,
+     "h": 44,
+     "right": 160,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip note and stop agent-old",
+     "w": 182,
+     "h": 44,
+     "right": 350,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "agent-old answered. Review the proposed ",
+     "w": 271,
+     "h": 16,
+     "right": 287,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "review_visible_diff": [
+   "⠿\nNotatka wspólna\nSeen by Claude\n\nPinned note the agent always reads -- not private, not a comment thread.\n\nClaude proposed an update to this note 0h00 -- edit below, then Save to accept it (optionally changed)\nShow preview\nremoved added\nOldFresh note.\nSave\nCancel\nLast saved 0h00\n📎",
+   true
+  ],
+  "timedout": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 44,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip note and stop agent-old",
+     "w": 182,
+     "h": 44,
+     "right": 320,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Hand-over from agent-old timed out: no a",
+     "w": 273,
+     "h": 16,
+     "right": 289,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Start fresh agent",
+     "w": 114,
+     "h": 44,
+     "right": 130,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Skip hand-over and stop agent-old",
+     "w": 215,
+     "h": 44,
+     "right": 353,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent_btn": "Skip hand-over and stop agent-old",
+  "after_stop_listeners": "1/0",
+  "console_errors": []
+ },
+ "pl-1440": {
+  "idle": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 431,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Przekaż od agent-old",
+     "w": 139,
+     "h": 26,
+     "right": 578,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "copied_label": "Kopiuj polecenie",
+  "clip_ok": true,
+  "onboarding": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 431,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Przekaż od agent-old",
+     "w": 139,
+     "h": 26,
+     "right": 578,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "onboarding-command",
+     "text": "Read http://127.0.0.1:54508/api/instruct",
+     "w": 1039,
+     "h": 74,
+     "right": 1311,
+     "contrast": 14.63,
+     "fs": "12px"
+    },
+    {
+     "id": "copy-onboarding",
+     "text": "Skopiowano",
+     "w": 105,
+     "h": 36,
+     "right": 1424,
+     "contrast": 6.29,
+     "fs": "16px"
+    }
+   ]
+  },
+  "status_attrs": [
+   "status",
+   null
+  ],
+  "pending": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 431,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń notatkę i zatrzymaj agent-old",
+     "w": 222,
+     "h": 26,
+     "right": 661,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Przekazanie od agent-old trwa: agent odś",
+     "w": 367,
+     "h": 16,
+     "right": 1037,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "focus_outline": [
+   "Pomiń notatkę i zatrzymaj agent-old",
+   "solid",
+   "2px",
+   "rgb(79, 70, 229)"
+  ],
+  "done": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 431,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Sprawdź proponowaną notatkę",
+     "w": 192,
+     "h": 26,
+     "right": 632,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń notatkę i zatrzymaj agent-old",
+     "w": 222,
+     "h": 26,
+     "right": 862,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "agent-old odpowiedział. Sprawdź proponow",
+     "w": 318,
+     "h": 16,
+     "right": 1188,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "review_visible_diff": [
+   "⠿\nNotatka wspólna\nWidziane przez Claude'a\n\nPrzypięta notatka, którą agent zawsze czyta -- nie jest prywatna i nie jest wątkiem komentarzy.\n\nClaude proposed an update to this note 0h00 -- edit below, then Save to accept it (optionally changed)\nPokaż podgląd\nusunięto dodano\nOldFresh note.\nZapisz\nAnulu",
+   true
+  ],
+  "timedout": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 431,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń notatkę i zatrzymaj agent-old",
+     "w": 222,
+     "h": 26,
+     "right": 661,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Przekazanie od agent-old wygasło: brak o",
+     "w": 298,
+     "h": 16,
+     "right": 968,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 431,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń przekazanie i zatrzymaj agent-old",
+     "w": 247,
+     "h": 26,
+     "right": 687,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent_btn": "Pomiń przekazanie i zatrzymaj agent-old",
+  "after_stop_listeners": "1/0",
+  "console_errors": []
+ },
+ "pl-768": {
+  "idle": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Przekaż od agent-old",
+     "w": 139,
+     "h": 26,
+     "right": 322,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "copied_label": "Kopiuj polecenie",
+  "clip_ok": true,
+  "onboarding": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Przekaż od agent-old",
+     "w": 139,
+     "h": 26,
+     "right": 322,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "onboarding-command",
+     "text": "Read http://127.0.0.1:54508/api/instruct",
+     "w": 623,
+     "h": 74,
+     "right": 639,
+     "contrast": 14.63,
+     "fs": "12px"
+    },
+    {
+     "id": "copy-onboarding",
+     "text": "Skopiowano",
+     "w": 105,
+     "h": 36,
+     "right": 752,
+     "contrast": 6.29,
+     "fs": "16px"
+    }
+   ]
+  },
+  "status_attrs": [
+   "status",
+   null
+  ],
+  "pending": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń notatkę i zatrzymaj agent-old",
+     "w": 222,
+     "h": 26,
+     "right": 405,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Przekazanie od agent-old trwa: agent odś",
+     "w": 367,
+     "h": 16,
+     "right": 383,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "focus_outline": [
+   "Pomiń notatkę i zatrzymaj agent-old",
+   "solid",
+   "2px",
+   "rgb(79, 70, 229)"
+  ],
+  "done": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Sprawdź proponowaną notatkę",
+     "w": 192,
+     "h": 26,
+     "right": 376,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń notatkę i zatrzymaj agent-old",
+     "w": 222,
+     "h": 26,
+     "right": 606,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "agent-old odpowiedział. Sprawdź proponow",
+     "w": 318,
+     "h": 16,
+     "right": 334,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "review_visible_diff": [
+   "⠿\nNotatka wspólna\nWidziane przez Claude'a\n\nPrzypięta notatka, którą agent zawsze czyta -- nie jest prywatna i nie jest wątkiem komentarzy.\n\nClaude proposed an update to this note 0h00 -- edit below, then Save to accept it (optionally changed)\nPokaż podgląd\nusunięto dodano\nOldFresh note.\nZapisz\nAnulu",
+   true
+  ],
+  "timedout": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń notatkę i zatrzymaj agent-old",
+     "w": 222,
+     "h": 26,
+     "right": 405,
+     "contrast": 6.29,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Przekazanie od agent-old wygasło: brak o",
+     "w": 298,
+     "h": 16,
+     "right": 712,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 26,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń przekazanie i zatrzymaj agent-old",
+     "w": 247,
+     "h": 26,
+     "right": 431,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent_btn": "Pomiń przekazanie i zatrzymaj agent-old",
+  "after_stop_listeners": "1/0",
+  "console_errors": []
+ },
+ "pl-375": {
+  "idle": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 44,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Przekaż od agent-old",
+     "w": 139,
+     "h": 44,
+     "right": 322,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "copied_label": "Kopiuj polecenie",
+  "clip_ok": true,
+  "onboarding": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 44,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Przekaż od agent-old",
+     "w": 139,
+     "h": 44,
+     "right": 322,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "onboarding-command",
+     "text": "Read http://127.0.0.1:54508/api/instruct",
+     "w": 343,
+     "h": 74,
+     "right": 359,
+     "contrast": 14.63,
+     "fs": "12px"
+    },
+    {
+     "id": "copy-onboarding",
+     "text": "Skopiowano",
+     "w": 105,
+     "h": 44,
+     "right": 121,
+     "contrast": 6.29,
+     "fs": "16px"
+    }
+   ]
+  },
+  "status_attrs": [
+   "status",
+   null
+  ],
+  "pending": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 44,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń notatkę i zatrzymaj agent-old",
+     "w": 222,
+     "h": 44,
+     "right": 238,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Przekazanie od agent-old trwa: agent odś",
+     "w": 343,
+     "h": 32,
+     "right": 359,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "focus_outline": [
+   "Pomiń notatkę i zatrzymaj agent-old",
+   "solid",
+   "2px",
+   "rgb(79, 70, 229)"
+  ],
+  "done": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 44,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Sprawdź proponowaną notatkę",
+     "w": 192,
+     "h": 44,
+     "right": 208,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń notatkę i zatrzymaj agent-old",
+     "w": 222,
+     "h": 44,
+     "right": 238,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "agent-old odpowiedział. Sprawdź proponow",
+     "w": 318,
+     "h": 16,
+     "right": 334,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "review_visible_diff": [
+   "⠿\nNotatka wspólna\nWidziane przez Claude'a\n\nPrzypięta notatka, którą agent zawsze czyta -- nie jest prywatna i nie jest wątkiem komentarzy.\n\nClaude proposed an update to this note 0h00 -- edit below, then Save to accept it (optionally changed)\nPokaż podgląd\nusunięto dodano\nOldFresh note.\nZapisz\nAnulu",
+   true
+  ],
+  "timedout": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 44,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń notatkę i zatrzymaj agent-old",
+     "w": 222,
+     "h": 44,
+     "right": 238,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "hand-over-status",
+     "text": "Przekazanie od agent-old wygasło: brak o",
+     "w": 298,
+     "h": 16,
+     "right": 314,
+     "contrast": 9.9,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent": {
+   "overflow": 0,
+   "items": [
+    {
+     "id": "start-fresh-agent",
+     "text": "Uruchom nowego agenta",
+     "w": 159,
+     "h": 44,
+     "right": 175,
+     "contrast": 10.35,
+     "fs": "12px"
+    },
+    {
+     "id": "agent-old",
+     "text": "Pomiń przekazanie i zatrzymaj agent-old",
+     "w": 247,
+     "h": 44,
+     "right": 263,
+     "contrast": 10.35,
+     "fs": "12px"
+    }
+   ]
+  },
+  "silent_btn": "Pomiń przekazanie i zatrzymaj agent-old",
+  "after_stop_listeners": "1/0",
+  "console_errors": []
+ }
+}

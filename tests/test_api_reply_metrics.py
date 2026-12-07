@@ -5,7 +5,10 @@ endpoints make themselves that no transcript-based write detection could
 ever see.
 """
 import json
-from datetime import datetime
+import time
+from datetime import datetime, timezone
+
+import pytest
 
 from interactive_docs import storage
 from interactive_docs.models import CommentEntry
@@ -24,13 +27,13 @@ def _land_comment(doc: str, section_id: str, text: str) -> None:
     # agent mirrors it there itself (SKILL.md step 2, ADR 0004 write 1).
     # _latest_comment_ts (storage.py, ADR 0027/0031) reads that mirrored
     # copy, so tests write it directly the same way an agent would.
-    state = storage._load_doc_state(doc)
+    state = storage.load_doc_state(doc)
     assert state is not None
-    target = storage._find_target(state, section_id)
+    target = storage.find_target(state, section_id)
     assert target is not None
-    target.comments.append(CommentEntry(id="c1", text=text, ts=datetime.now().isoformat(timespec="seconds")))
+    target.comments.append(CommentEntry(id="c1", text=text, ts=datetime.now(timezone.utc).isoformat(timespec="seconds")))
     state.version = (state.version or 0) + 1
-    storage._write_doc_state(doc, state)
+    storage.write_doc_state(doc, state)
 
 
 def test_post_reply_records_a_metric_line_when_agent_id_given(client, doc):
@@ -54,6 +57,27 @@ def test_post_reply_records_a_metric_line_when_agent_id_given(client, doc):
     assert line["ack_latency_ms"] >= 0
     assert "tokens" not in line
     assert "compressed_since_last" not in line
+
+
+@pytest.mark.parametrize("tz", ["UTC", "Europe/Warsaw", "America/New_York"])
+def test_ack_latency_is_independent_of_the_machine_timezone(client, doc, monkeypatch, tz):
+    # Comment stamps are timezone-aware UTC (routes_comments.py) and naive
+    # ones are read as UTC (ADR 0027); latency must never pick up the
+    # machine's local UTC offset (previously ~ -1h/-5h on a non-UTC host).
+    monkeypatch.setenv("TZ", tz)
+    time.tzset()
+    try:
+        _land_comment(doc, "general", "hi")
+        response = client.post(
+            "/api/reply",
+            json={"doc": doc, "section_id": "general", "text": "hello back", "agent_id": "agent-tz"},
+        )
+        assert response.status_code == 200
+        (line,) = _metrics_lines("agent-tz")
+        assert 0 <= line["ack_latency_ms"] < 60_000
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 def test_post_reply_records_nothing_without_agent_id(client, doc):
@@ -133,7 +157,7 @@ def test_post_reply_records_tokens_when_a_token_usage_source_is_configured(clien
                 cache_read_input_tokens=0, cache_creation_input_tokens=0,
             )
 
-    monkeypatch.setattr(storage, "_token_usage_source", lambda: _FakeSource())
+    monkeypatch.setattr(storage, "token_usage_source", lambda: _FakeSource())
     _land_comment(doc, "general", "hi")
 
     response = client.post(

@@ -51,7 +51,7 @@ dashboard chart needs. This is scoped to `cache_creation_series` only —
 `usage_for_session`'s existing totals are unchanged.
 
 A new read-only route, `GET /api/metrics/cache-creation-series?doc=<slug>&agent_id=<id>`,
-reuses `storage._token_usage_source()`
+reuses `storage.token_usage_source()`
 ([0032](0032-token-usage-source-abstraction.md)'s existing config-backed
 lookup — no new "where's VictoriaMetrics" logic) and a fixed trailing
 one-hour window. Response shape:

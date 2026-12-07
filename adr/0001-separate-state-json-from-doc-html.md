@@ -34,7 +34,7 @@ never by the browser writing `state.json` directly.
 ## Consequences
 
 - Single-writer discipline per file means no file locking or merge logic is
-  needed for `state.json` — only the server's `_write_lock`-protected
+  needed for `state.json` — only the server's `write_lock`-protected
   `/api/comment` and `/api/tags` handlers in `server.py` ever append to
   `comments.jsonl` (in response to the browser's POST requests), and only
   Claude Code edits `state.json`.

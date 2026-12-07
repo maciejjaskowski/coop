@@ -2,25 +2,86 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Archived threads</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.ico">
+<script>
+const PAGE_FILE_SUFFIX = /(\/[^/]+\/doc\.html|\/archive\.html|\/archive|\/index\.html)?\/?$/;
+const FAVICON_ROUTE = "/favicon.ico";
+const LEADING_SLASHES = /^\/{2,}/;
+const PATH_PREFIX = location.pathname.replace(LEADING_SLASHES, "/").replace(PAGE_FILE_SUFFIX, "");
+document.querySelector("link[rel='icon']").href = PATH_PREFIX + FAVICON_ROUTE;
+const PAGE_MAIN_SCRIPT_ID = "page-main-script";
+const SHARED_SCRIPT_ERROR_ID = "shared-script-error";
+const LOADER_LANGUAGE_KEY = "interactive-doc-lang";
+const LOADER_BASE_LANGUAGE = "en";
+const SHARED_SCRIPT_ERROR_HTML = `<div id="${SHARED_SCRIPT_ERROR_ID}" role="alert" class="flex shrink-0 flex-wrap items-center gap-3 border-b border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+  <p class="min-w-0 flex-1" data-i18n-text="page.shared_script_failed"></p>
+  <button type="button" class="min-h-11 min-w-11 rounded bg-rose-700 px-4 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-900 focus-visible:ring-offset-2 focus-visible:ring-offset-rose-50" data-i18n-text="page.shared_script_reload"></button>
+</div>`;
+function loaderMessage(key) {
+  let stored = null;
+  try {
+    stored = localStorage.getItem(LOADER_LANGUAGE_KEY);
+  } catch (error) {
+    stored = null;
+  }
+  const preferred = [stored, navigator.language].map(tag => String(tag || "").toLowerCase().split("-")[0]);
+  const language = preferred.find(tag => Object.hasOwn(MESSAGE_CATALOGS, tag)) || LOADER_BASE_LANGUAGE;
+  return MESSAGE_CATALOGS[language][key] ?? MESSAGE_CATALOGS[LOADER_BASE_LANGUAGE][key];
+}
+function showSharedScriptError() {
+  document.body.insertAdjacentHTML("afterbegin", SHARED_SCRIPT_ERROR_HTML);
+  const banner = document.getElementById(SHARED_SCRIPT_ERROR_ID);
+  banner.querySelectorAll("[data-i18n-text]").forEach(element => { element.textContent = loaderMessage(element.dataset.i18nText); });
+  banner.querySelector("button").addEventListener("click", () => location.reload());
+}
+function reportSharedScriptFailure(error) {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", showSharedScriptError, { once: true });
+  } else {
+    showSharedScriptError();
+  }
+  throw error;
+}
+function loadSharedScripts(routes) {
+  return Promise.all(routes.map(route => new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = PATH_PREFIX + route;
+    script.async = false;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("shared script failed to load: " + route));
+    document.head.append(script);
+  }))).catch(reportSharedScriptFailure);
+}
+function runPageMainScript() {
+  const main = document.createElement("script");
+  main.textContent = document.getElementById(PAGE_MAIN_SCRIPT_ID).textContent;
+  document.body.append(main);
+}
+</script>
+<title data-i18n-text="archive.title"></title>
 <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans leading-relaxed">
 <div class="max-w-2xl mx-auto px-6 py-10">
   <div class="flex items-center gap-2 flex-wrap mb-6">
-    <h1 class="text-3xl font-bold">Archived threads</h1>
-    <span id="sensitive-badge" class="hidden text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">Sensitive information</span>
+    <h1 class="text-3xl font-bold" data-i18n-text="archive.heading"></h1>
+    <span id="sensitive-badge" class="hidden text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-0.5" data-i18n-text="archive.sensitive_badge"></span>
   </div>
   <div id="list" class="space-y-3"></div>
-  <p id="empty" class="text-slate-400 text-sm hidden">No archived threads.</p>
-  <a href="/" class="block mt-6 text-xs text-slate-400 hover:text-indigo-600">← Back to threads</a>
+  <p id="empty" class="text-slate-400 text-sm hidden" data-i18n-text="archive.empty"></p>
+  <a href="/" data-route="/" class="block mt-6 text-xs text-slate-400 hover:text-indigo-600" data-i18n-text="archive.back"></a>
 </div>
-<script>
+<script>const MESSAGE_CATALOGS = {{MESSAGE_CATALOGS}};</script>
+<script type="text/plain" id="page-main-script">
+applyPageMessages();
+const UI_CONFIG = {{UI_CONFIG}};
 const SENSITIVE_MODE = "{{SENSITIVE_MODE}}" === "1";
 if (SENSITIVE_MODE) document.getElementById("sensitive-badge").classList.remove("hidden");
 
+document.querySelectorAll("a[data-route]").forEach(a => { a.href = PATH_PREFIX + a.dataset.route; });
+
 async function load() {
-  const res = await fetch("/api/docs?archived=1");
+  const res = await fetch(PATH_PREFIX + "/api/docs?archived=1");
   const docs = await res.json();
   const list = document.getElementById("list");
   if (docs.length === 0) {
@@ -28,22 +89,22 @@ async function load() {
     return;
   }
   list.innerHTML = docs.map(d => {
-    const groupTag = d.group ? `<span class="inline-block text-[10px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-100 rounded px-1.5 py-0.5 ml-2 align-middle">${d.group}</span>` : "";
+    const groupTag = d.group ? `<span class="inline-block text-[10px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-100 rounded px-1.5 py-0.5 ml-2 align-middle">${escapeHtml(d.group)}</span>` : "";
     return `
     <div class="flex items-start justify-between gap-3 bg-white border border-slate-200 rounded-lg px-5 py-4 hover:border-indigo-400">
       <div class="min-w-0">
-        <a href="/${d.slug}/doc.html">
-          <span class="font-semibold text-indigo-700">${d.title}</span>
-          <span class="text-slate-400 text-xs ml-2">/${d.slug}/</span>
+        <a href="${PATH_PREFIX}/${encodeURIComponent(d.slug)}/doc.html">
+          <span class="font-semibold text-indigo-700">${escapeHtml(d.title)}</span>
+          <span class="text-slate-400 text-xs ml-2">/${escapeHtml(d.slug)}/</span>
         </a>
         ${groupTag}
       </div>
-      <button type="button" data-doc="${d.slug}" class="unarchive-doc shrink-0 text-xs text-slate-400 hover:text-indigo-600">Unarchive</button>
+      <button type="button" data-doc="${escapeHtml(d.slug)}" class="unarchive-doc shrink-0 text-xs text-slate-400 hover:text-indigo-600">${escapeHtml(t("archive.unarchive"))}</button>
     </div>`;
   }).join("");
   list.querySelectorAll(".unarchive-doc").forEach(btn => {
     btn.addEventListener("click", async () => {
-      await fetch("/api/docs/archive", {
+      await fetch(PATH_PREFIX + "/api/docs/archive", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ doc: btn.dataset.doc, archived: false }),
@@ -53,7 +114,10 @@ async function load() {
   });
 }
 load();
-setInterval(load, 3000);
+setInterval(load, UI_CONFIG.list_poll_ms);
+</script>
+<script>
+loadSharedScripts(["/_template/page-messages.js", "/_template/escape-html.js"]).then(runPageMainScript);
 </script>
 </body>
 </html>

@@ -1,0 +1,74 @@
+{
+ "en-375": {
+  "help": "Hand over asks the running agent to refresh the shared note; review the proposal, then stop that agent. Start fresh agent gives a command to paste into the new agent.",
+  "idle": {
+   "overflow": 0,
+   "items": [
+    {
+     "t": "Start fresh agent",
+     "h": 44,
+     "w": 114
+    },
+    {
+     "t": "Hand over from agent-old",
+     "h": 44,
+     "w": 164
+    }
+   ],
+   "status": [
+    "",
+    "hidden",
+    "status"
+   ],
+   "cmd": [
+    0,
+    0
+   ]
+  },
+  "copy_label": "Copy command",
+  "copy_status": "Copied",
+  "sel": [
+   0,
+   "copy-onboarding",
+   "status"
+  ],
+  "clip_ok": true,
+  "copy_status_after": ""
+ },
+ "pl-375": {
+  "help": "Przekaż prosi działającego agenta o odświeżenie wspólnej notatki; sprawdź propozycję, potem zatrzymaj tego agenta. Uruchom nowego agenta daje polecenie do wklejenia nowemu agentowi.",
+  "idle": {
+   "overflow": 0,
+   "items": [
+    {
+     "t": "Uruchom nowego agenta",
+     "h": 44,
+     "w": 159
+    },
+    {
+     "t": "Przekaż od agent-old",
+     "h": 44,
+     "w": 139
+    }
+   ],
+   "status": [
+    "",
+    "hidden",
+    "status"
+   ],
+   "cmd": [
+    0,
+    0
+   ]
+  },
+  "copy_label": "Kopiuj polecenie",
+  "copy_status": "Skopiowano",
+  "sel": [
+   0,
+   "copy-onboarding",
+   "status"
+  ],
+  "clip_ok": true,
+  "copy_status_after": ""
+ }
+}

@@ -1,0 +1,212 @@
+{
+ "500-w1440-en": {
+  "text": "Agent agent-01 was not stopped",
+  "role": "status",
+  "rect": [
+   16,
+   742,
+   278,
+   42
+  ],
+  "vw": 1440,
+  "vh": 800,
+  "dismiss": [
+   24,
+   24
+  ],
+  "overlaps": [
+   "flex-1 border border-slate-300 rounded px-3 py-2 t"
+  ],
+  "focus": "stop-listener inline-flex items-center j|agent-01",
+  "status": "Agent agent-01 was not stopped",
+  "btnEnabled": true,
+  "listenersLeft": 3,
+  "contrast": 7.6,
+  "focusOutline": "solid 2px rgb(79, 70, 229)",
+  "dismissedEmpty": true
+ },
+ "500-w1440-pl": {
+  "text": "Nie uda\u0142o si\u0119 zatrzyma\u0107 agenta agent-01",
+  "role": "status",
+  "rect": [
+   16,
+   742,
+   334,
+   42
+  ],
+  "vw": 1440,
+  "vh": 800,
+  "dismiss": [
+   24,
+   24
+  ],
+  "overlaps": [
+   "flex-1 border border-slate-300 rounded px-3 py-2 t"
+  ],
+  "focus": "stop-listener inline-flex items-center j|agent-01",
+  "status": "Nie uda\u0142o si\u0119 zatrzyma\u0107 agenta agent-01",
+  "btnEnabled": true,
+  "listenersLeft": 3,
+  "contrast": 7.6,
+  "focusOutline": "solid 2px rgb(79, 70, 229)",
+  "dismissedEmpty": true
+ },
+ "500-w375-en": {
+  "text": "Agent agent-01 was not stopped",
+  "role": "status",
+  "rect": [
+   16,
+   722,
+   343,
+   62
+  ],
+  "vw": 375,
+  "vh": 800,
+  "dismiss": [
+   44,
+   44
+  ],
+  "overlaps": [
+   "agent-instructions-toggle"
+  ],
+  "focus": "stop-listener inline-flex items-center j|agent-01",
+  "status": "Agent agent-01 was not stopped",
+  "btnEnabled": true,
+  "listenersLeft": 3,
+  "contrast": 7.6,
+  "focusOutline": "solid 2px rgb(79, 70, 229)",
+  "dismissedEmpty": true
+ },
+ "500-w375-pl": {
+  "text": "Nie uda\u0142o si\u0119 zatrzyma\u0107 agenta agent-01",
+  "role": "status",
+  "rect": [
+   16,
+   722,
+   343,
+   62
+  ],
+  "vw": 375,
+  "vh": 800,
+  "dismiss": [
+   44,
+   44
+  ],
+  "overlaps": [
+   "hide-outdated",
+   "auto-open-on-reply"
+  ],
+  "focus": "stop-listener inline-flex items-center j|agent-01",
+  "status": "Nie uda\u0142o si\u0119 zatrzyma\u0107 agenta agent-01",
+  "btnEnabled": true,
+  "listenersLeft": 3,
+  "contrast": 7.6,
+  "focusOutline": "solid 2px rgb(79, 70, 229)",
+  "dismissedEmpty": true
+ },
+ "abort-w1440-en": {
+  "text": "Agent agent-01 was not stopped",
+  "role": "status",
+  "rect": [
+   16,
+   742,
+   278,
+   42
+  ],
+  "vw": 1440,
+  "vh": 800,
+  "dismiss": [
+   24,
+   24
+  ],
+  "overlaps": [
+   "flex-1 border border-slate-300 rounded px-3 py-2 t"
+  ],
+  "focus": "stop-listener inline-flex items-center j|agent-01",
+  "status": "Agent agent-01 was not stopped",
+  "btnEnabled": true,
+  "listenersLeft": 3,
+  "contrast": 7.6,
+  "focusOutline": "solid 2px rgb(79, 70, 229)",
+  "dismissedEmpty": true
+ },
+ "abort-w1440-pl": {
+  "text": "Nie uda\u0142o si\u0119 zatrzyma\u0107 agenta agent-01",
+  "role": "status",
+  "rect": [
+   16,
+   742,
+   334,
+   42
+  ],
+  "vw": 1440,
+  "vh": 800,
+  "dismiss": [
+   24,
+   24
+  ],
+  "overlaps": [
+   "flex-1 border border-slate-300 rounded px-3 py-2 t"
+  ],
+  "focus": "stop-listener inline-flex items-center j|agent-01",
+  "status": "Nie uda\u0142o si\u0119 zatrzyma\u0107 agenta agent-01",
+  "btnEnabled": true,
+  "listenersLeft": 3,
+  "contrast": 7.6,
+  "focusOutline": "solid 2px rgb(79, 70, 229)",
+  "dismissedEmpty": true
+ },
+ "abort-w375-en": {
+  "text": "Agent agent-01 was not stopped",
+  "role": "status",
+  "rect": [
+   16,
+   722,
+   343,
+   62
+  ],
+  "vw": 375,
+  "vh": 800,
+  "dismiss": [
+   44,
+   44
+  ],
+  "overlaps": [
+   "agent-instructions-toggle"
+  ],
+  "focus": "stop-listener inline-flex items-center j|agent-01",
+  "status": "Agent agent-01 was not stopped",
+  "btnEnabled": true,
+  "listenersLeft": 3,
+  "contrast": 7.6,
+  "focusOutline": "solid 2px rgb(79, 70, 229)",
+  "dismissedEmpty": true
+ },
+ "abort-w375-pl": {
+  "text": "Nie uda\u0142o si\u0119 zatrzyma\u0107 agenta agent-01",
+  "role": "status",
+  "rect": [
+   16,
+   722,
+   343,
+   62
+  ],
+  "vw": 375,
+  "vh": 800,
+  "dismiss": [
+   44,
+   44
+  ],
+  "overlaps": [
+   "hide-outdated",
+   "auto-open-on-reply"
+  ],
+  "focus": "stop-listener inline-flex items-center j|agent-01",
+  "status": "Nie uda\u0142o si\u0119 zatrzyma\u0107 agenta agent-01",
+  "btnEnabled": true,
+  "listenersLeft": 3,
+  "contrast": 7.6,
+  "focusOutline": "solid 2px rgb(79, 70, 229)",
+  "dismissedEmpty": true
+ }
+}

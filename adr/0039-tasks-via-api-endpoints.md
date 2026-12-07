@@ -87,7 +87,7 @@ Every write, from either side, goes through an API endpoint -- the
   `GET /api/state`, used by the browser's own per-doc widget.
 
 Unlike `/api/reply`/`/api/section`/`/api/item`, these endpoints do not call
-`storage._record_api_reply_metric`: that metric measures latency from the
+`storage.record_agent_write_metric`: that metric measures latency from the
 most recent comment to a reply, and task creation/status changes aren't
 replies to a comment -- there is no comparable "time since prompt" to record
 for them.
@@ -96,7 +96,7 @@ for them.
 
 - An agent never edits `tasks.json` directly, and never needs file-locking
   discipline of its own for it -- every write, from either side, serializes
-  through the same `storage._write_lock` the rest of this package's
+  through the same `storage.write_lock` the rest of this package's
   JSON-file writes already use, inside `tasks.py`.
 - The "done" transition is enforced in exactly one place
   (`POST /api/tasks/{id}/complete`), not by convention the agent is trusted

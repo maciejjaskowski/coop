@@ -1,6 +1,6 @@
 """ADR 0046: state.json writes go through a temp-file-then-os.replace swap
 so a lock-free reader never observes a torn write, and a JSONDecodeError
-from _load_doc_state is surfaced as a real error instead of being folded
+from load_doc_state is surfaced as a real error instead of being folded
 into "doc not found".
 """
 
@@ -27,7 +27,7 @@ def _state(version: int, big_html: str) -> DocState:
 def test_concurrent_writes_never_expose_a_torn_read(data_dir):
     slug = "concurrency-doc"
     (data_dir / slug).mkdir()
-    storage._write_doc_state(slug, _state(0, "seed"))
+    storage.write_doc_state(slug, _state(0, "seed"))
 
     big_a = "a" * 60_000
     big_b = "b" * 60_000
@@ -38,7 +38,7 @@ def test_concurrent_writes_never_expose_a_torn_read(data_dir):
     def writer(tag: str, text: str, iterations: int) -> None:
         for i in range(iterations):
             try:
-                storage._write_doc_state(slug, _state(i, f"{tag}-{text}"))
+                storage.write_doc_state(slug, _state(i, f"{tag}-{text}"))
             except BaseException as exc:  # noqa: BLE001 - captured for the assertion below
                 errors.append(exc)
 
@@ -46,7 +46,7 @@ def test_concurrent_writes_never_expose_a_torn_read(data_dir):
         nonlocal read_count
         while not stop.is_set():
             try:
-                state = storage._load_doc_state(slug)
+                state = storage.load_doc_state(slug)
             except json.JSONDecodeError as exc:
                 errors.append(exc)
                 continue
@@ -80,7 +80,7 @@ def test_concurrent_writes_never_expose_a_torn_read(data_dir):
 
 
 def test_load_doc_state_none_for_missing_doc(data_dir):
-    assert storage._load_doc_state("does-not-exist") is None
+    assert storage.load_doc_state("does-not-exist") is None
 
 
 def test_load_doc_state_none_for_schema_mismatch(data_dir):
@@ -89,7 +89,7 @@ def test_load_doc_state_none_for_schema_mismatch(data_dir):
     (data_dir / slug / "state.json").write_text(
         json.dumps({"version": "not-an-int"}), encoding="utf-8"
     )
-    assert storage._load_doc_state(slug) is None
+    assert storage.load_doc_state(slug) is None
 
 
 def test_load_doc_state_raises_on_genuinely_corrupt_json(data_dir):
@@ -98,7 +98,7 @@ def test_load_doc_state_raises_on_genuinely_corrupt_json(data_dir):
     (data_dir / slug / "state.json").write_text("{not valid json", encoding="utf-8")
 
     with pytest.raises(json.JSONDecodeError):
-        storage._load_doc_state(slug)
+        storage.load_doc_state(slug)
 
 
 def test_api_docs_listing_skips_one_corrupt_doc_but_lists_the_rest(client, doc, data_dir):

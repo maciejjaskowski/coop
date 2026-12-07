@@ -1,0 +1,42 @@
+outbox:
+  request_timeout_ms: 10000
+  retry_base_ms: 2000
+  retry_max_ms: 60000
+  retry_factor: 2
+  storage_key_prefix: interactive-docs-outbox
+drafts:
+  save_debounce_ms: 300
+  storage_key_prefix: interactive-docs-draft
+ui:
+  poll_ms: 2500
+  notes_poll_ms: 15000
+  metrics_poll_ms: 300000
+  tasks_poll_ms: 5000
+  toc_clock_ms: 30000
+  search_debounce_ms: 200
+  search_highlight_ms: 3000
+  resolve_save_error_visible_ms: 8000
+  hand_over_copied_ms: 1500
+  hand_over_confirm_ms: 5000
+  list_poll_ms: 3000
+  scroll_save_delay_ms: 200
+  scroll_restore_delay_ms: 600
+liveness:
+  silence_timeout_seconds: 120
+favicon:
+  max_age_seconds: 86400
+history:
+  max_entries: 200
+  search_max_matches: 200
+  search_snippet_radius: 60
+slug:
+  max_length: 100
+public_url:
+  max_prefix_length: 200
+hand_over:
+  timeout_seconds: 300
+agent_instructions:
+  max_variants: 20
+  max_name_length: 100
+  max_text_length: 20000
+  max_hook_text_length: 5000

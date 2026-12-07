@@ -26,7 +26,7 @@ moment a line is about to be written, and attach it to that line.
 
 ## Decision
 
-A new helper, `storage._shared_note_snapshot(slug) -> str | None`, loads the
+A new helper, `storage.shared_note_snapshot(slug) -> str | None`, loads the
 doc's `state.json` and returns `state.shared_note.text`, or `None` if the doc
 doesn't load or has no `shared_note` set yet -- never an exception, since
 every call site is best-effort tagging of a write that happens regardless of

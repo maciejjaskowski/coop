@@ -1,0 +1,132 @@
+{
+ "live": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "live — v1",
+  "banner": "Sending failed.",
+  "tasks": "TASKS\n1 new · 1 in progress · 1 review · 1 done\nNew\nZadanie testowe z dosc dluga nazwa numer 0\n✓ done\nIn progress\nZadanie testowe z dosc dluga nazwa numer 1\n✓ done\nReview\nZadanie testowe z dosc dluga nazwa numer 2\n✓ done\nDone\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "switched": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "na żywo — v1",
+  "banner": "Wysyłanie nie powiodło się.",
+  "tasks": "ZADANIA\n1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\nNowe\nZadanie testowe z dosc dluga nazwa numer 0\n✓ gotowe\nW toku\nZadanie testowe z dosc dluga nazwa numer 1\n✓ gotowe\nDo przeglądu\nZadanie testowe z dosc dluga nazwa numer 2\n✓ gotowe\nGotowe\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "back": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "live — v1",
+  "banner": "Sending failed.",
+  "tasks": "TASKS\n1 new · 1 in progress · 1 review · 1 done\nNew\nZadanie testowe z dosc dluga nazwa numer 0\n✓ done\nIn progress\nZadanie testowe z dosc dluga nazwa numer 1\n✓ done\nReview\nZadanie testowe z dosc dluga nazwa numer 2\n✓ done\nDone\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "focus": [
+  "BUTTON",
+  "",
+  "solid",
+  "2px",
+  "none"
+ ],
+ "off": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "disconnected — retrying…",
+  "banner": "Cannot reach the hub. 1 message is not sent yet; saved in this browser, retrying automatically.",
+  "tasks": "TASKS\n1 new · 1 in progress · 1 review · 1 done\nNew\nZadanie testowe z dosc dluga nazwa numer 0\n✓ done\nIn progress\nZadanie testowe z dosc dluga nazwa numer 1\n✓ done\nReview\nZadanie testowe z dosc dluga nazwa numer 2\n✓ done\nDone\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "plural": {
+  "1": [
+   "1 message is not sent yet; saved in this browser, retrying automatically.",
+   "1 message is not sent yet; kept only in this tab and not saved. It is lost if you reload or close this page. Use copy text to keep it. Retrying automatically."
+  ],
+  "2": [
+   "2 messages are not sent yet; saved in this browser, retrying automatically.",
+   "2 messages are not sent yet; kept only in this tab and not saved. They are lost if you reload or close this page. Use copy text to keep them. Retrying automatically."
+  ],
+  "5": [
+   "5 messages are not sent yet; saved in this browser, retrying automatically.",
+   "5 messages are not sent yet; kept only in this tab and not saved. They are lost if you reload or close this page. Use copy text to keep them. Retrying automatically."
+  ],
+  "12": [
+   "12 messages are not sent yet; saved in this browser, retrying automatically.",
+   "12 messages are not sent yet; kept only in this tab and not saved. They are lost if you reload or close this page. Use copy text to keep them. Retrying automatically."
+  ],
+  "22": [
+   "22 messages are not sent yet; saved in this browser, retrying automatically.",
+   "22 messages are not sent yet; kept only in this tab and not saved. They are lost if you reload or close this page. Use copy text to keep them. Retrying automatically."
+  ],
+  "25": [
+   "25 messages are not sent yet; saved in this browser, retrying automatically.",
+   "25 messages are not sent yet; kept only in this tab and not saved. They are lost if you reload or close this page. Use copy text to keep them. Retrying automatically."
+  ]
+ },
+ "off_switched": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "brak połączenia — ponawiam…",
+  "banner": "Nie można połączyć się z hubem. 1 wiadomość nie została jeszcze wysłana; zapisana w tej przeglądarce, ponawiam automatycznie.",
+  "tasks": "ZADANIA\n1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\nNowe\nZadanie testowe z dosc dluga nazwa numer 0\n✓ gotowe\nW toku\nZadanie testowe z dosc dluga nazwa numer 1\n✓ gotowe\nDo przeglądu\nZadanie testowe z dosc dluga nazwa numer 2\n✓ gotowe\nGotowe\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "off_back": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "disconnected — retrying…",
+  "banner": "Cannot reach the hub. 1 message is not sent yet; saved in this browser, retrying automatically.",
+  "tasks": "TASKS\n1 new · 1 in progress · 1 review · 1 done\nNew\nZadanie testowe z dosc dluga nazwa numer 0\n✓ done\nIn progress\nZadanie testowe z dosc dluga nazwa numer 1\n✓ done\nReview\nZadanie testowe z dosc dluga nazwa numer 2\n✓ done\nDone\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "errs": []
+}

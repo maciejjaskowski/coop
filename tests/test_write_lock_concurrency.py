@@ -1,4 +1,4 @@
-"""ADR 0005: one process, one lock -- _write_lock serializes concurrent
+"""ADR 0005: one process, one lock -- write_lock serializes concurrent
 writers. A single fast in-process two-thread test, not a stress test (this
 system targets single-user scale, not high concurrency).
 """
@@ -13,7 +13,7 @@ def test_write_lock_serializes_two_threads():
     order = []
 
     def worker(name, hold_seconds):
-        with storage._write_lock:
+        with storage.write_lock:
             order.append(f"{name}-start")
             time.sleep(hold_seconds)
             order.append(f"{name}-end")

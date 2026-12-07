@@ -230,7 +230,7 @@ def test_latest_comment_ts_handles_mixed_naive_and_aware_timestamps(tmp_path, mo
 
 def test_tokens_come_from_configured_token_usage_source(tmp_path, monkeypatch):
     """ADR 0032: collect_metrics.py reads tokens through
-    storage._token_usage_source(), not by scanning transcript `usage`
+    storage.token_usage_source(), not by scanning transcript `usage`
     fields directly."""
     session_root = tmp_path / "sessions"
     cm = _load_collect_metrics(tmp_path, monkeypatch, session_root)
@@ -253,7 +253,7 @@ def test_tokens_come_from_configured_token_usage_source(tmp_path, monkeypatch):
                 cache_read_input_tokens=0, cache_creation_input_tokens=0,
             )
 
-    monkeypatch.setattr(cm.storage, "_token_usage_source", lambda: _FakeSource())
+    monkeypatch.setattr(cm.storage, "token_usage_source", lambda: _FakeSource())
 
     cursor = {}
     cm._process_doc("doc1", cursor)

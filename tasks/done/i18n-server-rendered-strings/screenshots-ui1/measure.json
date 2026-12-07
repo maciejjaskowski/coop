@@ -1,0 +1,1878 @@
+{
+  "list-en-1440": {
+    "overflow": false,
+    "small": [
+      [
+        "A.text-xs text-slate-400 hover:t:New agent? Get protocol →",
+        155,
+        16
+      ],
+      [
+        "BUTTON.add-group-btn:+ Add group",
+        70,
+        16
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Add thread",
+        73,
+        16
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Add thread",
+        73,
+        16
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:Archived threads →",
+        335,
+        16
+      ],
+      [
+        "BUTTON.toggle-left-pane:◂",
+        16,
+        900
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "New agent? Get protocol →",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Add group",
+        2.45,
+        "12px"
+      ],
+      [
+        "team",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Add thread",
+        2.45,
+        "12px"
+      ],
+      [
+        "/alpha-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Archive",
+        2.56,
+        "12px"
+      ],
+      [
+        "No group",
+        2.45,
+        "12px"
+      ],
+      [
+        "/zazolc-gesla-jazn-bardzo",
+        2.56,
+        "12px"
+      ],
+      [
+        "/beta-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Archived threads →",
+        2.45,
+        "12px"
+      ],
+      [
+        "◂",
+        2.34,
+        "12px"
+      ],
+      [
+        "Select a thread on the le",
+        2.56,
+        "14px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "New agent? Get proto",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Add group",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "New thread",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Add thread",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "en"
+  },
+  "archive-en-1440": {
+    "overflow": false,
+    "small": [
+      [
+        "A.:Gone\n          /gone/",
+        92,
+        18
+      ],
+      [
+        "BUTTON.unarchive-doc shrink-0 text-xs:Unarchive",
+        57,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:← Back to threads",
+        624,
+        16
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "/gone/",
+        2.56,
+        "12px"
+      ],
+      [
+        "team",
+        4.34,
+        "10px"
+      ],
+      [
+        "Unarchive",
+        2.56,
+        "12px"
+      ],
+      [
+        "← Back to threads",
+        2.45,
+        "12px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Unarchive",
+        "auto 1px",
+        false
+      ],
+      [
+        "A",
+        "← Back to threads",
+        "auto 1px",
+        false
+      ],
+      null,
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Unarchive",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "en"
+  },
+  "notfound-en-1440": {
+    "overflow": false,
+    "small": [],
+    "lowcontrast": [],
+    "focus": [
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      null,
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      null
+    ],
+    "lang": "en"
+  },
+  "list-en-768": {
+    "overflow": false,
+    "small": [
+      [
+        "A.text-xs text-slate-400 hover:t:New agent? Get protocol →",
+        155,
+        16
+      ],
+      [
+        "BUTTON.add-group-btn:+ Add group",
+        70,
+        16
+      ],
+      [
+        "INPUT.new-doc-title:New thread title…",
+        335,
+        38
+      ],
+      [
+        "INPUT.new-doc-group:Group (optional)…",
+        335,
+        38
+      ],
+      [
+        "BUTTON.bg-indigo-600 text-white text-:New thread",
+        335,
+        36
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Add thread",
+        73,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Alpha thread\n        /alp",
+        97,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Add thread",
+        73,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed en 1440\n        /see",
+        104,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Zażółć gęślą jaźń bardzo ",
+        239,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Beta thread\n        /beta",
+        88,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:Archived threads →",
+        335,
+        16
+      ],
+      [
+        "BUTTON.toggle-left-pane:◂",
+        16,
+        900
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "New agent? Get protocol →",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Add group",
+        2.45,
+        "12px"
+      ],
+      [
+        "team",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Add thread",
+        2.45,
+        "12px"
+      ],
+      [
+        "/alpha-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Archive",
+        2.56,
+        "12px"
+      ],
+      [
+        "No group",
+        2.45,
+        "12px"
+      ],
+      [
+        "/seed-en-1440/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/zazolc-gesla-jazn-bardzo",
+        2.56,
+        "12px"
+      ],
+      [
+        "/beta-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Archived threads →",
+        2.45,
+        "12px"
+      ],
+      [
+        "◂",
+        2.34,
+        "12px"
+      ],
+      [
+        "Select a thread on the le",
+        2.56,
+        "14px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "New agent? Get proto",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Add group",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "New thread",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Add thread",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "en"
+  },
+  "archive-en-768": {
+    "overflow": false,
+    "small": [
+      [
+        "A.:Gone\n          /gone/",
+        92,
+        18
+      ],
+      [
+        "BUTTON.unarchive-doc shrink-0 text-xs:Unarchive",
+        57,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:← Back to threads",
+        624,
+        16
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "/gone/",
+        2.56,
+        "12px"
+      ],
+      [
+        "team",
+        4.34,
+        "10px"
+      ],
+      [
+        "Unarchive",
+        2.56,
+        "12px"
+      ],
+      [
+        "← Back to threads",
+        2.45,
+        "12px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Unarchive",
+        "auto 1px",
+        false
+      ],
+      [
+        "A",
+        "← Back to threads",
+        "auto 1px",
+        false
+      ],
+      null,
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Unarchive",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "en"
+  },
+  "notfound-en-768": {
+    "overflow": false,
+    "small": [],
+    "lowcontrast": [],
+    "focus": [
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      null,
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      null
+    ],
+    "lang": "en"
+  },
+  "list-en-375": {
+    "overflow": false,
+    "small": [
+      [
+        "A.text-xs text-slate-400 hover:t:New agent? Get protocol →",
+        155,
+        16
+      ],
+      [
+        "BUTTON.add-group-btn:+ Add group",
+        70,
+        16
+      ],
+      [
+        "INPUT.new-doc-title:New thread title…",
+        282,
+        38
+      ],
+      [
+        "INPUT.new-doc-group:Group (optional)…",
+        282,
+        38
+      ],
+      [
+        "BUTTON.bg-indigo-600 text-white text-:New thread",
+        282,
+        36
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Add thread",
+        73,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Alpha thread\n        /alp",
+        97,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Add thread",
+        73,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed en 768\n        /seed",
+        95,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed en 1440\n        /see",
+        104,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Zażółć gęślą jaźń bardzo ",
+        186,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Beta thread\n        /beta",
+        88,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archive",
+        42,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:Archived threads →",
+        282,
+        16
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "New agent? Get protocol →",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Add group",
+        2.45,
+        "12px"
+      ],
+      [
+        "team",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Add thread",
+        2.45,
+        "12px"
+      ],
+      [
+        "/alpha-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Archive",
+        2.56,
+        "12px"
+      ],
+      [
+        "No group",
+        2.45,
+        "12px"
+      ],
+      [
+        "/seed-en-768/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/seed-en-1440/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/zazolc-gesla-jazn-bardzo",
+        2.56,
+        "12px"
+      ],
+      [
+        "/beta-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Archived threads →",
+        2.45,
+        "12px"
+      ],
+      [
+        "◂",
+        2.34,
+        "12px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "New agent? Get proto",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Add group",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "New thread",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Add thread",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "en"
+  },
+  "archive-en-375": {
+    "overflow": false,
+    "small": [
+      [
+        "A.:Gone\n          /gone/",
+        92,
+        18
+      ],
+      [
+        "BUTTON.unarchive-doc shrink-0 text-xs:Unarchive",
+        57,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:← Back to threads",
+        327,
+        16
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "/gone/",
+        2.56,
+        "12px"
+      ],
+      [
+        "team",
+        4.34,
+        "10px"
+      ],
+      [
+        "Unarchive",
+        2.56,
+        "12px"
+      ],
+      [
+        "← Back to threads",
+        2.45,
+        "12px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Unarchive",
+        "auto 1px",
+        false
+      ],
+      [
+        "A",
+        "← Back to threads",
+        "auto 1px",
+        false
+      ],
+      null,
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Unarchive",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "en"
+  },
+  "notfound-en-375": {
+    "overflow": false,
+    "small": [],
+    "lowcontrast": [],
+    "focus": [
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      null,
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Back to all threads",
+        "solid 2px",
+        true
+      ],
+      null
+    ],
+    "lang": "en"
+  },
+  "list-pl-1440": {
+    "overflow": false,
+    "small": [
+      [
+        "A.text-xs text-slate-400 hover:t:Nowy agent? Pobierz proto",
+        184,
+        16
+      ],
+      [
+        "BUTTON.add-group-btn:+ Dodaj grupę",
+        80,
+        16
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Dodaj wątek",
+        80,
+        16
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Dodaj wątek",
+        80,
+        16
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:Zarchiwizowane wątki →",
+        335,
+        16
+      ],
+      [
+        "BUTTON.toggle-left-pane:◂",
+        16,
+        900
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "Nowy agent? Pobierz proto",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Dodaj grupę",
+        2.45,
+        "12px"
+      ],
+      [
+        "team",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Dodaj wątek",
+        2.45,
+        "12px"
+      ],
+      [
+        "/alpha-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Archiwizuj",
+        2.56,
+        "12px"
+      ],
+      [
+        "Bez grupy",
+        2.45,
+        "12px"
+      ],
+      [
+        "/seed-en-375/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/seed-en-768/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/seed-en-1440/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/zazolc-gesla-jazn-bardzo",
+        2.56,
+        "12px"
+      ],
+      [
+        "/beta-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Zarchiwizowane wątki →",
+        2.45,
+        "12px"
+      ],
+      [
+        "◂",
+        2.34,
+        "12px"
+      ],
+      [
+        "Wybierz wątek po lewej, a",
+        2.56,
+        "14px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "Nowy agent? Pobierz ",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Dodaj grupę",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Nowy wątek",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Dodaj wątek",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "pl"
+  },
+  "archive-pl-1440": {
+    "overflow": false,
+    "small": [
+      [
+        "A.:Gone\n          /gone/",
+        92,
+        18
+      ],
+      [
+        "BUTTON.unarchive-doc shrink-0 text-xs:Przywróć",
+        53,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:← Wróć do wątków",
+        624,
+        16
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "/gone/",
+        2.56,
+        "12px"
+      ],
+      [
+        "team",
+        4.34,
+        "10px"
+      ],
+      [
+        "Przywróć",
+        2.56,
+        "12px"
+      ],
+      [
+        "← Wróć do wątków",
+        2.45,
+        "12px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Przywróć",
+        "auto 1px",
+        false
+      ],
+      [
+        "A",
+        "← Wróć do wątków",
+        "auto 1px",
+        false
+      ],
+      null,
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Przywróć",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "pl"
+  },
+  "notfound-pl-1440": {
+    "overflow": false,
+    "small": [],
+    "lowcontrast": [],
+    "focus": [
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      null,
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      null
+    ],
+    "lang": "pl"
+  },
+  "list-pl-768": {
+    "overflow": false,
+    "small": [
+      [
+        "A.text-xs text-slate-400 hover:t:Nowy agent? Pobierz proto",
+        184,
+        16
+      ],
+      [
+        "BUTTON.add-group-btn:+ Dodaj grupę",
+        80,
+        16
+      ],
+      [
+        "INPUT.new-doc-title:Tytuł nowego wątku…",
+        335,
+        38
+      ],
+      [
+        "INPUT.new-doc-group:Grupa (opcjonalnie)…",
+        335,
+        38
+      ],
+      [
+        "BUTTON.bg-indigo-600 text-white text-:Nowy wątek",
+        335,
+        36
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Dodaj wątek",
+        80,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Alpha thread\n        /alp",
+        97,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Dodaj wątek",
+        80,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed pl 1440\n        /see",
+        99,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed en 375\n        /seed",
+        94,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed en 768\n        /seed",
+        95,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed en 1440\n        /see",
+        104,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Zażółć gęślą jaźń bardzo ",
+        223,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Beta thread\n        /beta",
+        88,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:Zarchiwizowane wątki →",
+        335,
+        16
+      ],
+      [
+        "BUTTON.toggle-left-pane:◂",
+        16,
+        900
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "Nowy agent? Pobierz proto",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Dodaj grupę",
+        2.45,
+        "12px"
+      ],
+      [
+        "team",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Dodaj wątek",
+        2.45,
+        "12px"
+      ],
+      [
+        "/alpha-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Archiwizuj",
+        2.56,
+        "12px"
+      ],
+      [
+        "Bez grupy",
+        2.45,
+        "12px"
+      ],
+      [
+        "/seed-pl-1440/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/seed-en-375/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/seed-en-768/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/seed-en-1440/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/zazolc-gesla-jazn-bardzo",
+        2.56,
+        "12px"
+      ],
+      [
+        "/beta-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Zarchiwizowane wątki →",
+        2.45,
+        "12px"
+      ],
+      [
+        "◂",
+        2.34,
+        "12px"
+      ],
+      [
+        "Wybierz wątek po lewej, a",
+        2.56,
+        "14px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "Nowy agent? Pobierz ",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Dodaj grupę",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Nowy wątek",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Dodaj wątek",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "pl"
+  },
+  "archive-pl-768": {
+    "overflow": false,
+    "small": [
+      [
+        "A.:Gone\n          /gone/",
+        92,
+        18
+      ],
+      [
+        "BUTTON.unarchive-doc shrink-0 text-xs:Przywróć",
+        53,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:← Wróć do wątków",
+        624,
+        16
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "/gone/",
+        2.56,
+        "12px"
+      ],
+      [
+        "team",
+        4.34,
+        "10px"
+      ],
+      [
+        "Przywróć",
+        2.56,
+        "12px"
+      ],
+      [
+        "← Wróć do wątków",
+        2.45,
+        "12px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Przywróć",
+        "auto 1px",
+        false
+      ],
+      [
+        "A",
+        "← Wróć do wątków",
+        "auto 1px",
+        false
+      ],
+      null,
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Przywróć",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "pl"
+  },
+  "notfound-pl-768": {
+    "overflow": false,
+    "small": [],
+    "lowcontrast": [],
+    "focus": [
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      null,
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      null
+    ],
+    "lang": "pl"
+  },
+  "list-pl-375": {
+    "overflow": false,
+    "small": [
+      [
+        "A.text-xs text-slate-400 hover:t:Nowy agent? Pobierz proto",
+        184,
+        16
+      ],
+      [
+        "BUTTON.add-group-btn:+ Dodaj grupę",
+        80,
+        16
+      ],
+      [
+        "INPUT.new-doc-title:Tytuł nowego wątku…",
+        282,
+        38
+      ],
+      [
+        "INPUT.new-doc-group:Grupa (opcjonalnie)…",
+        282,
+        38
+      ],
+      [
+        "BUTTON.bg-indigo-600 text-white text-:Nowy wątek",
+        282,
+        36
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Dodaj wątek",
+        80,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Alpha thread\n        /alp",
+        97,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "BUTTON.add-thread-in-group text-xs te:+ Dodaj wątek",
+        80,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed pl 768\n        /seed",
+        90,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed pl 1440\n        /see",
+        99,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed en 375\n        /seed",
+        94,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed en 768\n        /seed",
+        95,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Seed en 1440\n        /see",
+        104,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Zażółć gęślą jaźń bardzo ",
+        170,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.thread-link block min-w-0:Beta thread\n        /beta",
+        88,
+        42
+      ],
+      [
+        "BUTTON.archive-doc shrink-0 text-xs t:Archiwizuj",
+        58,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:Zarchiwizowane wątki →",
+        282,
+        16
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "Nowy agent? Pobierz proto",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Dodaj grupę",
+        2.45,
+        "12px"
+      ],
+      [
+        "team",
+        2.45,
+        "12px"
+      ],
+      [
+        "+ Dodaj wątek",
+        2.45,
+        "12px"
+      ],
+      [
+        "/alpha-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Archiwizuj",
+        2.56,
+        "12px"
+      ],
+      [
+        "Bez grupy",
+        2.45,
+        "12px"
+      ],
+      [
+        "/seed-pl-768/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/seed-pl-1440/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/seed-en-375/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/seed-en-768/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/seed-en-1440/",
+        2.56,
+        "12px"
+      ],
+      [
+        "/zazolc-gesla-jazn-bardzo",
+        2.56,
+        "12px"
+      ],
+      [
+        "/beta-thread/",
+        2.56,
+        "12px"
+      ],
+      [
+        "Zarchiwizowane wątki →",
+        2.45,
+        "12px"
+      ],
+      [
+        "◂",
+        2.34,
+        "12px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "Nowy agent? Pobierz ",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Dodaj grupę",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "INPUT",
+        "",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Nowy wątek",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "+ Dodaj wątek",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "pl"
+  },
+  "archive-pl-375": {
+    "overflow": false,
+    "small": [
+      [
+        "A.:Gone\n          /gone/",
+        92,
+        18
+      ],
+      [
+        "BUTTON.unarchive-doc shrink-0 text-xs:Przywróć",
+        53,
+        16
+      ],
+      [
+        "A.block mt-6 text-xs text-slate-:← Wróć do wątków",
+        327,
+        16
+      ]
+    ],
+    "lowcontrast": [
+      [
+        "/gone/",
+        2.56,
+        "12px"
+      ],
+      [
+        "team",
+        4.34,
+        "10px"
+      ],
+      [
+        "Przywróć",
+        2.56,
+        "12px"
+      ],
+      [
+        "← Wróć do wątków",
+        2.45,
+        "12px"
+      ]
+    ],
+    "focus": [
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Przywróć",
+        "auto 1px",
+        false
+      ],
+      [
+        "A",
+        "← Wróć do wątków",
+        "auto 1px",
+        false
+      ],
+      null,
+      [
+        "A",
+        "Gone\n          /gone",
+        "auto 1px",
+        false
+      ],
+      [
+        "BUTTON",
+        "Przywróć",
+        "auto 1px",
+        false
+      ]
+    ],
+    "lang": "pl"
+  },
+  "notfound-pl-375": {
+    "overflow": false,
+    "small": [],
+    "lowcontrast": [],
+    "focus": [
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      null,
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      [
+        "A",
+        "Wróć do wszystkich w",
+        "solid 2px",
+        true
+      ],
+      null
+    ],
+    "lang": "pl"
+  }
+}

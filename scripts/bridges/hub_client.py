@@ -1,9 +1,10 @@
 """Thin HTTP client wrapping the hub's existing comment/listen API (ADR
 0044). The pi-rpc bridge is an HTTP client of coop like any other agent --
 this module is the only place it talks to the hub, and it never reads or
-writes anything under INTERACTIVE_DOCS_DATA directly. No new hub-side route
-exists or is needed: GET /api/comments, POST /api/listen, /api/listen-group,
-/api/comment/land, and /api/reply are all pre-existing endpoints.
+writes anything under INTERACTIVE_DOCS_DATA directly. GET /api/hand-over is
+the one route added for it (ADR 0056); GET /api/comments, POST /api/listen,
+/api/listen-group, /api/comment/land, /api/reply, /api/section and
+/api/item are all pre-existing endpoints.
 
 `http` is injected (an `httpx.Client`, or anything with the same
 `get`/`post` signatures, such as `fastapi.testclient.TestClient`) rather
@@ -13,6 +14,10 @@ than constructed here -- dependency injection over parameter drilling, per
 from __future__ import annotations
 
 from typing import Any, cast
+
+
+STATE_ROUTE = "/api/state"
+HAND_OVER_ROUTE = "/api/hand-over"
 
 
 class UnknownSinceId(Exception):
@@ -38,6 +43,10 @@ class HubClient:
 
     def listen(self, doc: str, agent_id: str) -> None:
         resp = self._http.post("/api/listen", json={"doc": doc, "agent_id": agent_id})
+        resp.raise_for_status()
+
+    def heartbeat(self, doc: str, agent_id: str) -> None:
+        resp = self._http.post("/api/heartbeat", json={"doc": doc, "agent_id": agent_id})
         resp.raise_for_status()
 
     def listen_group(self, group: str, agent_id: str) -> None:
@@ -69,6 +78,42 @@ class HubClient:
         resp.raise_for_status()
         return resp.json()
 
+    def agent_instructions(self, doc: str) -> dict[str, Any] | None:
+        resp = self._http.get("/api/agent-instructions", params={"doc": doc})
+        resp.raise_for_status()
+        return cast("dict[str, Any] | None", resp.json().get("active"))
+
+    def open_hand_over(self, doc: str) -> dict[str, Any] | None:
+        resp = self._http.get(HAND_OVER_ROUTE, params={"doc": doc})
+        resp.raise_for_status()
+        return cast("dict[str, Any] | None", resp.json().get("hand_over"))
+
+    def propose_shared_note(self, doc: str, text: str) -> None:
+        resp = self._http.post("/api/shared-note/propose", json={"doc": doc, "text": text})
+        resp.raise_for_status()
+
+    def answer_hand_over(self, doc: str, hand_over_id: str, agent_id: str) -> None:
+        resp = self._http.post(
+            "/api/hand-over/answer",
+            json={"doc": doc, "hand_over_id": hand_over_id, "agent_id": agent_id},
+        )
+        resp.raise_for_status()
+
+    def create_section(self, doc: str, title: str, agent_id: str) -> str:
+        resp = self._http.post(
+            "/api/section", json={"doc": doc, "title": title, "agent_id": agent_id}
+        )
+        resp.raise_for_status()
+        return cast(str, resp.json()["id"])
+
+    def create_item(self, doc: str, parent_id: str, title: str, agent_id: str) -> str:
+        resp = self._http.post(
+            "/api/item",
+            json={"doc": doc, "parent_id": parent_id, "title": title, "agent_id": agent_id},
+        )
+        resp.raise_for_status()
+        return cast(str, resp.json()["id"])
+
     def land(self, doc: str, section_id: str, comment_id: str) -> None:
         resp = self._http.post(
             "/api/comment/land",
@@ -83,6 +128,8 @@ class HubClient:
         text: str,
         agent_id: str,
         kind: str | None = None,
+        comment_id: str | None = None,
+        comment_state: str | None = None,
     ) -> None:
         # `kind` (adr/0047): omitted from the request body entirely when
         # `None`, not sent as a `null`-valued key -- keeps the body
@@ -95,5 +142,9 @@ class HubClient:
         }
         if kind is not None:
             body["kind"] = kind
+        if comment_id is not None:
+            body["comment_id"] = comment_id
+        if comment_state is not None:
+            body["comment_state"] = comment_state
         resp = self._http.post("/api/reply", json=body)
         resp.raise_for_status()

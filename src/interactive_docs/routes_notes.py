@@ -5,7 +5,7 @@ and ADR 0034 for the full "no agent-facing route ever touches notes.json"
 invariant and how tach.toml's module graph enforces it.
 
 Depends on models.py and notes.py only -- deliberately not storage.py's
-DocState-reading surface (no `_load_doc_state`, no `_find_target`): these
+DocState-reading surface (no `load_doc_state`, no `find_target`): these
 handlers never need anything from a doc's agent-facing state.json, only
 notes.py's own doc-existence/read/write helpers.
 """

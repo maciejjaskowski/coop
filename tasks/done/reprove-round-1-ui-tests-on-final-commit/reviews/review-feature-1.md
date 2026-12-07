@@ -1,0 +1,4 @@
+# Feature review 1: APPROVED
+1. Re-proved on a `git archive` copy of 8ed17fd (worktree untouched). Baseline: all 3 tests pass. Revert 1 (option text = plain title): test_contents_dropdown_marks_changed_section_below_xl_adr_0055 FAILS. Revert 2 (htmlToText appends "" not " "): test_diff_keeps_paragraphs_apart_adr_0055 FAILS ('alphakeep' == 'alpha'). Revert 3 (--evidence-text-fg #94a3b8): test_inert_evidence_text_has_aa_contrast_adr_0055 FAILS (contrast 2.29 < 4.5). Fixes restored: all 3 pass.
+2. Acceptance criterion (each test fails when fix reverted on current head) is satisfied. a32a47b is an ancestor of HEAD and _template/doc.html is unchanged by the commit, so "current head" claim holds.
+3. Table is accurate. Minor note, no action: revert 1 fails by a 15 s wait_for_function timeout, not an assertion message; still a valid failure.

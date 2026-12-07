@@ -24,7 +24,7 @@ publishable (e.g. open-sourceable) independent of any doc's actual content.
 - One landing page (`index.html`, reading `GET /api/docs`) can list every doc
   that exists, across every group, without the user needing to remember
   ports or slugs.
-- One `_write_lock` (a single `threading.Lock()`) serializes every write
+- One `write_lock` (a single `threading.Lock()`) serializes every write
   across every doc, not just within one doc — a write storm on one doc could
   in principle delay a write on a completely unrelated doc, though at
   single-user scale this is not a real bottleneck.

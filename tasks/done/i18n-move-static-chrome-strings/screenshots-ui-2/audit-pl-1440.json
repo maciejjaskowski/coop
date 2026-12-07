@@ -1,0 +1,132 @@
+{
+ "live": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "na żywo — v1",
+  "banner": "Wysyłanie nie powiodło się.",
+  "tasks": "ZADANIA\n1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\nNowe\nZadanie testowe z dosc dluga nazwa numer 0\n✓ gotowe\nW toku\nZadanie testowe z dosc dluga nazwa numer 1\n✓ gotowe\nDo przeglądu\nZadanie testowe z dosc dluga nazwa numer 2\n✓ gotowe\nGotowe\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "switched": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "live — v1",
+  "banner": "Sending failed.",
+  "tasks": "TASKS\n1 new · 1 in progress · 1 review · 1 done\nNew\nZadanie testowe z dosc dluga nazwa numer 0\n✓ done\nIn progress\nZadanie testowe z dosc dluga nazwa numer 1\n✓ done\nReview\nZadanie testowe z dosc dluga nazwa numer 2\n✓ done\nDone\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "back": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "na żywo — v1",
+  "banner": "Wysyłanie nie powiodło się.",
+  "tasks": "ZADANIA\n1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\nNowe\nZadanie testowe z dosc dluga nazwa numer 0\n✓ gotowe\nW toku\nZadanie testowe z dosc dluga nazwa numer 1\n✓ gotowe\nDo przeglądu\nZadanie testowe z dosc dluga nazwa numer 2\n✓ gotowe\nGotowe\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "focus": [
+  "INPUT",
+  "thread-search-input",
+  "auto",
+  "1px",
+  "none"
+ ],
+ "off": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "brak połączenia — ponawiam…",
+  "banner": "Nie można połączyć się z hubem. 1 wiadomość nie została jeszcze wysłana; zapisana w tej przeglądarce, ponawiam automatycznie.",
+  "tasks": "ZADANIA\n1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\nNowe\nZadanie testowe z dosc dluga nazwa numer 0\n✓ gotowe\nW toku\nZadanie testowe z dosc dluga nazwa numer 1\n✓ gotowe\nDo przeglądu\nZadanie testowe z dosc dluga nazwa numer 2\n✓ gotowe\nGotowe\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "plural": {
+  "1": [
+   "1 wiadomość nie została jeszcze wysłana; zapisana w tej przeglądarce, ponawiam automatycznie.",
+   "1 wiadomość nie została jeszcze wysłana; jest tylko w tej karcie i nie została zapisana. Zniknie po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby ją zachować. Ponawiam automatycznie."
+  ],
+  "2": [
+   "2 wiadomości nie zostały jeszcze wysłane; zapisane w tej przeglądarce, ponawiam automatycznie.",
+   "2 wiadomości nie zostały jeszcze wysłane; są tylko w tej karcie i nie zostały zapisane. Znikną po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby je zachować. Ponawiam automatycznie."
+  ],
+  "5": [
+   "5 wiadomości nie zostały jeszcze wysłane; zapisane w tej przeglądarce, ponawiam automatycznie.",
+   "5 wiadomości nie zostały jeszcze wysłane; są tylko w tej karcie i nie zostały zapisane. Znikną po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby je zachować. Ponawiam automatycznie."
+  ],
+  "12": [
+   "12 wiadomości nie zostały jeszcze wysłane; zapisane w tej przeglądarce, ponawiam automatycznie.",
+   "12 wiadomości nie zostały jeszcze wysłane; są tylko w tej karcie i nie zostały zapisane. Znikną po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby je zachować. Ponawiam automatycznie."
+  ],
+  "22": [
+   "22 wiadomości nie zostały jeszcze wysłane; zapisane w tej przeglądarce, ponawiam automatycznie.",
+   "22 wiadomości nie zostały jeszcze wysłane; są tylko w tej karcie i nie zostały zapisane. Znikną po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby je zachować. Ponawiam automatycznie."
+  ],
+  "25": [
+   "25 wiadomości nie zostały jeszcze wysłane; zapisane w tej przeglądarce, ponawiam automatycznie.",
+   "25 wiadomości nie zostały jeszcze wysłane; są tylko w tej karcie i nie zostały zapisane. Znikną po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby je zachować. Ponawiam automatycznie."
+  ]
+ },
+ "off_switched": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "disconnected — retrying…",
+  "banner": "Cannot reach the hub. 1 message is not sent yet; saved in this browser, retrying automatically.",
+  "tasks": "TASKS\n1 new · 1 in progress · 1 review · 1 done\nNew\nZadanie testowe z dosc dluga nazwa numer 0\n✓ done\nIn progress\nZadanie testowe z dosc dluga nazwa numer 1\n✓ done\nReview\nZadanie testowe z dosc dluga nazwa numer 2\n✓ done\nDone\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "off_back": {
+  "scrollW": 1440,
+  "W": 1440,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "brak połączenia — ponawiam…",
+  "banner": "Nie można połączyć się z hubem. 1 wiadomość nie została jeszcze wysłana; zapisana w tej przeglądarce, ponawiam automatycznie.",
+  "tasks": "ZADANIA\n1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\nNowe\nZadanie testowe z dosc dluga nazwa numer 0\n✓ gotowe\nW toku\nZadanie testowe z dosc dluga nazwa numer 1\n✓ gotowe\nDo przeglądu\nZadanie testowe z dosc dluga nazwa numer 2\n✓ gotowe\nGotowe\nZadanie testowe z dosc dluga nazwa numer 3",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "errs": []
+}

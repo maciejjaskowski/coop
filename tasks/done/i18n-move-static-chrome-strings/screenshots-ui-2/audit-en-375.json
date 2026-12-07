@@ -1,0 +1,132 @@
+{
+ "live": {
+  "scrollW": 375,
+  "W": 375,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "live — v1",
+  "banner": "Sending failed.",
+  "tasks": "Tasks1 new · 1 in progress · 1 review · 1 done\n    \n      \n        New\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ done\n    \n    \n      \n        In progress\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ done\n    \n    \n      \n        Review\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ done\n    \n    \n      \n        Done\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "switched": {
+  "scrollW": 375,
+  "W": 375,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "na żywo — v1",
+  "banner": "Wysyłanie nie powiodło się.",
+  "tasks": "Zadania1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\n    \n      \n        Nowe\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ gotowe\n    \n    \n      \n        W toku\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ gotowe\n    \n    \n      \n        Do przeglądu\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ gotowe\n    \n    \n      \n        Gotowe\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "back": {
+  "scrollW": 375,
+  "W": 375,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "live — v1",
+  "banner": "Sending failed.",
+  "tasks": "Tasks1 new · 1 in progress · 1 review · 1 done\n    \n      \n        New\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ done\n    \n    \n      \n        In progress\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ done\n    \n    \n      \n        Review\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ done\n    \n    \n      \n        Done\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "focus": [
+  "BUTTON",
+  "",
+  "solid",
+  "2px",
+  "none"
+ ],
+ "off": {
+  "scrollW": 375,
+  "W": 375,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "disconnected — retrying…",
+  "banner": "Cannot reach the hub. 1 message is not sent yet; saved in this browser, retrying automatically.",
+  "tasks": "Tasks1 new · 1 in progress · 1 review · 1 done\n    \n      \n        New\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ done\n    \n    \n      \n        In progress\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ done\n    \n    \n      \n        Review\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ done\n    \n    \n      \n        Done\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "plural": {
+  "1": [
+   "1 message is not sent yet; saved in this browser, retrying automatically.",
+   "1 message is not sent yet; kept only in this tab and not saved. It is lost if you reload or close this page. Use copy text to keep it. Retrying automatically."
+  ],
+  "2": [
+   "2 messages are not sent yet; saved in this browser, retrying automatically.",
+   "2 messages are not sent yet; kept only in this tab and not saved. They are lost if you reload or close this page. Use copy text to keep them. Retrying automatically."
+  ],
+  "5": [
+   "5 messages are not sent yet; saved in this browser, retrying automatically.",
+   "5 messages are not sent yet; kept only in this tab and not saved. They are lost if you reload or close this page. Use copy text to keep them. Retrying automatically."
+  ],
+  "12": [
+   "12 messages are not sent yet; saved in this browser, retrying automatically.",
+   "12 messages are not sent yet; kept only in this tab and not saved. They are lost if you reload or close this page. Use copy text to keep them. Retrying automatically."
+  ],
+  "22": [
+   "22 messages are not sent yet; saved in this browser, retrying automatically.",
+   "22 messages are not sent yet; kept only in this tab and not saved. They are lost if you reload or close this page. Use copy text to keep them. Retrying automatically."
+  ],
+  "25": [
+   "25 messages are not sent yet; saved in this browser, retrying automatically.",
+   "25 messages are not sent yet; kept only in this tab and not saved. They are lost if you reload or close this page. Use copy text to keep them. Retrying automatically."
+  ]
+ },
+ "off_switched": {
+  "scrollW": 375,
+  "W": 375,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "brak połączenia — ponawiam…",
+  "banner": "Nie można połączyć się z hubem. 1 wiadomość nie została jeszcze wysłana; zapisana w tej przeglądarce, ponawiam automatycznie.",
+  "tasks": "Zadania1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\n    \n      \n        Nowe\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ gotowe\n    \n    \n      \n        W toku\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ gotowe\n    \n    \n      \n        Do przeglądu\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ gotowe\n    \n    \n      \n        Gotowe\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "off_back": {
+  "scrollW": 375,
+  "W": 375,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "disconnected — retrying…",
+  "banner": "Cannot reach the hub. 1 message is not sent yet; saved in this browser, retrying automatically.",
+  "tasks": "Tasks1 new · 1 in progress · 1 review · 1 done\n    \n      \n        New\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ done\n    \n    \n      \n        In progress\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ done\n    \n    \n      \n        Review\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ done\n    \n    \n      \n        Done\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "errs": []
+}

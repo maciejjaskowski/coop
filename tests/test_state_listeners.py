@@ -1,6 +1,6 @@
 """GET /api/state exposes the same `listeners` list GET /api/docs already
 attaches to each doc card on the hub home page -- reusing
-storage._read_listeners as-is, so a single doc's own page (doc.html) can show
+storage.read_listeners as-is, so a single doc's own page (doc.html) can show
 who is currently listening on this specific document without a new endpoint.
 """
 

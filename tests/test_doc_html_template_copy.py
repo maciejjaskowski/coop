@@ -5,9 +5,12 @@ POST /api/docs no longer writes a per-doc doc.html copy at creation time.
 
 from pathlib import Path
 
+from interactive_docs import storage
+from interactive_docs.routes_docs import NOT_FOUND_STATUS_CODE
+
 TEMPLATE_SOURCE = (
     Path(__file__).resolve().parent.parent / "_template" / "doc.html"
-).read_text(encoding="utf-8")
+).read_text(encoding="utf-8").replace("{{OUTBOX_CONFIG}}", storage.OUTBOX.model_dump_json()).replace("{{DRAFTS_CONFIG}}", storage.DRAFTS.model_dump_json()).replace("{{UI_CONFIG}}", storage.UI.model_dump_json())
 
 
 def test_doc_creation_does_not_write_a_doc_html_copy(client, data_dir):
@@ -73,5 +76,10 @@ def test_doc_html_reflects_current_template_without_needing_a_copy(client, data_
 def test_doc_html_404s_for_unknown_slug(client, data_dir):
     response = client.get("/does-not-exist/doc.html")
 
-    assert response.status_code == 404
-    assert response.json() == {"error": "not found"}
+    assert response.status_code == NOT_FOUND_STATUS_CODE
+
+
+def test_template_has_no_subthread_or_nested_item_ui():
+    assert "sub-thread" not in TEMPLATE_SOURCE.lower()
+    assert "subthread" not in TEMPLATE_SOURCE.lower()
+    assert "itemHtml" not in TEMPLATE_SOURCE

@@ -35,7 +35,7 @@ def test_cache_creation_series_400s_without_agent_id(client, doc):
 
 
 def test_cache_creation_series_empty_when_no_source_configured(client, doc, monkeypatch):
-    monkeypatch.setattr(storage, "_token_usage_source", lambda: None)
+    monkeypatch.setattr(storage, "token_usage_source", lambda: None)
     response = client.get(
         "/api/metrics/cache-creation-series", params={"doc": doc, "agent_id": "agent-a"}
     )
@@ -45,7 +45,7 @@ def test_cache_creation_series_empty_when_no_source_configured(client, doc, monk
 
 def test_cache_creation_series_returns_points_keyed_by_agent_id(client, doc, monkeypatch):
     fake = _FakeSeriesSource([TimeSeriesPoint(ts=1000.0, value=5.0), TimeSeriesPoint(ts=1060.0, value=7.5)])
-    monkeypatch.setattr(storage, "_token_usage_source", lambda: fake)
+    monkeypatch.setattr(storage, "token_usage_source", lambda: fake)
 
     response = client.get(
         "/api/metrics/cache-creation-series", params={"doc": doc, "agent_id": "agent-a"}

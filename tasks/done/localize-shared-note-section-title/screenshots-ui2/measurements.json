@@ -1,0 +1,762 @@
+[
+ {
+  "kind": "default",
+  "lang": "en",
+  "w": 1440,
+  "overflow": 0,
+  "heading": "Shared note",
+  "toc": "Shared note\n0h00",
+  "option": "Shared note",
+  "bar": "Shared note",
+  "evidence": "Shared note",
+  "boxes": {
+   "toc": [
+    222,
+    28
+   ],
+   "select": null,
+   "evidence": [
+    69,
+    24
+   ],
+   "bar": [
+    82,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Shared note was not saved. The section is as before.\n×",
+  "resolve_box": [
+   24,
+   24
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Shared note · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "default",
+  "lang": "en",
+  "w": 1280,
+  "overflow": 0,
+  "heading": "Shared note",
+  "toc": "Shared note\n0h00",
+  "option": "Shared note",
+  "bar": "Shared note",
+  "evidence": "Shared note",
+  "boxes": {
+   "toc": [
+    222,
+    28
+   ],
+   "select": null,
+   "evidence": [
+    69,
+    24
+   ],
+   "bar": [
+    82,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Shared note was not saved. The section is as before.\n×",
+  "resolve_box": [
+   24,
+   24
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Shared note · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "default",
+  "lang": "en",
+  "w": 768,
+  "overflow": 0,
+  "heading": "Shared note",
+  "toc": "(hidden)",
+  "option": "Shared note",
+  "bar": "Shared note",
+  "evidence": "Shared note",
+  "boxes": {
+   "toc": null,
+   "select": [
+    113,
+    29
+   ],
+   "evidence": [
+    69,
+    24
+   ],
+   "bar": [
+    82,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Shared note was not saved. The section is as before.\n×",
+  "resolve_box": [
+   44,
+   44
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Shared note · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "default",
+  "lang": "en",
+  "w": 375,
+  "overflow": 0,
+  "heading": "Shared note",
+  "toc": "(hidden)",
+  "option": "Shared note",
+  "bar": "Shared note",
+  "evidence": "Shared note",
+  "boxes": {
+   "toc": null,
+   "select": [
+    113,
+    29
+   ],
+   "evidence": [
+    69,
+    24
+   ],
+   "bar": [
+    68,
+    20
+   ]
+  },
+  "clipped": [
+   "#thread-bar-section"
+  ],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Shared note was not saved. The section is as before.\n×",
+  "resolve_box": [
+   44,
+   44
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Shared note · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "default",
+  "lang": "pl",
+  "w": 1440,
+  "overflow": 0,
+  "heading": "Notatka wspólna",
+  "toc": "Notatka wspólna\n0 godz. 00 min",
+  "option": "Notatka wspólna",
+  "bar": "Notatka wspólna",
+  "evidence": "Notatka wspólna",
+  "boxes": {
+   "toc": [
+    222,
+    28
+   ],
+   "select": null,
+   "evidence": [
+    94,
+    24
+   ],
+   "bar": [
+    113,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Nie zapisano zmiany sekcji Notatka wspólna. Sekcja jest taka jak wcześniej.\n×",
+  "resolve_box": [
+   24,
+   24
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Notatka wspólna · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "default",
+  "lang": "pl",
+  "w": 1280,
+  "overflow": 0,
+  "heading": "Notatka wspólna",
+  "toc": "Notatka wspólna\n0 godz. 00 min",
+  "option": "Notatka wspólna",
+  "bar": "Notatka wspólna",
+  "evidence": "Notatka wspólna",
+  "boxes": {
+   "toc": [
+    222,
+    28
+   ],
+   "select": null,
+   "evidence": [
+    94,
+    24
+   ],
+   "bar": [
+    113,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Nie zapisano zmiany sekcji Notatka wspólna. Sekcja jest taka jak wcześniej.\n×",
+  "resolve_box": [
+   24,
+   24
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Notatka wspólna · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "default",
+  "lang": "pl",
+  "w": 768,
+  "overflow": 0,
+  "heading": "Notatka wspólna",
+  "toc": "(hidden)",
+  "option": "Notatka wspólna",
+  "bar": "Notatka wspólna",
+  "evidence": "Notatka wspólna",
+  "boxes": {
+   "toc": null,
+   "select": [
+    142,
+    29
+   ],
+   "evidence": [
+    94,
+    24
+   ],
+   "bar": [
+    113,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Nie zapisano zmiany sekcji Notatka wspólna. Sekcja jest taka jak wcześniej.\n×",
+  "resolve_box": [
+   44,
+   44
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Notatka wspólna · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "default",
+  "lang": "pl",
+  "w": 375,
+  "overflow": 0,
+  "heading": "Notatka wspólna",
+  "toc": "(hidden)",
+  "option": "Notatka wspólna",
+  "bar": "Notatka wspólna",
+  "evidence": "Notatka wspólna",
+  "boxes": {
+   "toc": null,
+   "select": [
+    137,
+    29
+   ],
+   "evidence": [
+    94,
+    24
+   ],
+   "bar": [
+    54,
+    20
+   ]
+  },
+  "clipped": [
+   "#thread-bar-section"
+  ],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Nie zapisano zmiany sekcji Notatka wspólna. Sekcja jest taka jak wcześniej.\n×",
+  "resolve_box": [
+   44,
+   44
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Notatka wspólna · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "custom",
+  "lang": "en",
+  "w": 1440,
+  "overflow": 0,
+  "heading": "Moja notatka",
+  "toc": "Moja notatka\n0h00",
+  "option": "Moja notatka",
+  "bar": "Moja notatka",
+  "evidence": "Moja notatka",
+  "boxes": {
+   "toc": [
+    222,
+    28
+   ],
+   "select": null,
+   "evidence": [
+    73,
+    24
+   ],
+   "bar": [
+    87,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Moja notatka was not saved. The section is as before.\n×",
+  "resolve_box": [
+   24,
+   24
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Moja notatka · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "custom",
+  "lang": "en",
+  "w": 1280,
+  "overflow": 0,
+  "heading": "Moja notatka",
+  "toc": "Moja notatka\n0h00",
+  "option": "Moja notatka",
+  "bar": "Moja notatka",
+  "evidence": "Moja notatka",
+  "boxes": {
+   "toc": [
+    222,
+    28
+   ],
+   "select": null,
+   "evidence": [
+    73,
+    24
+   ],
+   "bar": [
+    87,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Moja notatka was not saved. The section is as before.\n×",
+  "resolve_box": [
+   24,
+   24
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Moja notatka · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "custom",
+  "lang": "en",
+  "w": 768,
+  "overflow": 0,
+  "heading": "Moja notatka",
+  "toc": "(hidden)",
+  "option": "Moja notatka",
+  "bar": "Moja notatka",
+  "evidence": "Moja notatka",
+  "boxes": {
+   "toc": null,
+   "select": [
+    118,
+    29
+   ],
+   "evidence": [
+    73,
+    24
+   ],
+   "bar": [
+    87,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Moja notatka was not saved. The section is as before.\n×",
+  "resolve_box": [
+   44,
+   44
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Moja notatka · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "custom",
+  "lang": "en",
+  "w": 375,
+  "overflow": 0,
+  "heading": "Moja notatka",
+  "toc": "(hidden)",
+  "option": "Moja notatka",
+  "bar": "Moja notatka",
+  "evidence": "Moja notatka",
+  "boxes": {
+   "toc": null,
+   "select": [
+    118,
+    29
+   ],
+   "evidence": [
+    73,
+    24
+   ],
+   "bar": [
+    64,
+    20
+   ]
+  },
+  "clipped": [
+   "#thread-bar-section"
+  ],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Moja notatka was not saved. The section is as before.\n×",
+  "resolve_box": [
+   44,
+   44
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Moja notatka · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "custom",
+  "lang": "pl",
+  "w": 1440,
+  "overflow": 0,
+  "heading": "Moja notatka",
+  "toc": "Moja notatka\n0 godz. 00 min",
+  "option": "Moja notatka",
+  "bar": "Moja notatka",
+  "evidence": "Moja notatka",
+  "boxes": {
+   "toc": [
+    222,
+    28
+   ],
+   "select": null,
+   "evidence": [
+    73,
+    24
+   ],
+   "bar": [
+    87,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Nie zapisano zmiany sekcji Moja notatka. Sekcja jest taka jak wcześniej.\n×",
+  "resolve_box": [
+   24,
+   24
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Moja notatka · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "custom",
+  "lang": "pl",
+  "w": 1280,
+  "overflow": 0,
+  "heading": "Moja notatka",
+  "toc": "Moja notatka\n0 godz. 00 min",
+  "option": "Moja notatka",
+  "bar": "Moja notatka",
+  "evidence": "Moja notatka",
+  "boxes": {
+   "toc": [
+    222,
+    28
+   ],
+   "select": null,
+   "evidence": [
+    73,
+    24
+   ],
+   "bar": [
+    87,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Nie zapisano zmiany sekcji Moja notatka. Sekcja jest taka jak wcześniej.\n×",
+  "resolve_box": [
+   24,
+   24
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Moja notatka · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "custom",
+  "lang": "pl",
+  "w": 768,
+  "overflow": 0,
+  "heading": "Moja notatka",
+  "toc": "(hidden)",
+  "option": "Moja notatka",
+  "bar": "Moja notatka",
+  "evidence": "Moja notatka",
+  "boxes": {
+   "toc": null,
+   "select": [
+    118,
+    29
+   ],
+   "evidence": [
+    73,
+    24
+   ],
+   "bar": [
+    87,
+    20
+   ]
+  },
+  "clipped": [],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Nie zapisano zmiany sekcji Moja notatka. Sekcja jest taka jak wcześniej.\n×",
+  "resolve_box": [
+   44,
+   44
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Moja notatka · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ },
+ {
+  "kind": "custom",
+  "lang": "pl",
+  "w": 375,
+  "overflow": 0,
+  "heading": "Moja notatka",
+  "toc": "(hidden)",
+  "option": "Moja notatka",
+  "bar": "Moja notatka",
+  "evidence": "Moja notatka",
+  "boxes": {
+   "toc": null,
+   "select": [
+    118,
+    29
+   ],
+   "evidence": [
+    73,
+    24
+   ],
+   "bar": [
+    64,
+    20
+   ]
+  },
+  "clipped": [
+   "#thread-bar-section"
+  ],
+  "focus_outline": "auto 1px none",
+  "contrast": [
+   "#thread-bar-section rgb(67, 56, 202) fs14px",
+   ".evidence-section-link rgb(30, 41, 59) fs12px",
+   "#toc a rgb(30, 41, 59) fs14px"
+  ],
+  "resolve_err": "Nie zapisano zmiany sekcji Moja notatka. Sekcja jest taka jak wcześniej.\n×",
+  "resolve_box": [
+   44,
+   44
+  ],
+  "search": [
+   "REPLY General · 22:32 | Answer zebra evidence",
+   "REPLY Moja notatka · 22:32 | zebra in note"
+  ],
+  "search_box": [
+   318,
+   61
+  ],
+  "errs": []
+ }
+]

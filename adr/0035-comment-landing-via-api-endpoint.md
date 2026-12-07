@@ -56,7 +56,7 @@ comment_id}`:
   in the doc has that id.
 - 404 `{"error": "unknown comment_id"}` if no line in `<doc>/comments.jsonl`
   has that `id`.
-- Otherwise, under `storage._write_lock`: if the target's `comments` array
+- Otherwise, under `storage.write_lock`: if the target's `comments` array
   already contains an entry with `id == comment_id`, return `{"ok": True,
   "id": comment_id}` without touching the file further -- **landing the same
   comment twice is a no-op**, not an error and not a duplicate entry. This
@@ -74,7 +74,7 @@ unaffected. `GET /api/state` and every other read path
 are unaffected: no auto-merge of `comments.jsonl` into `state.json` is
 introduced anywhere.
 
-This endpoint deliberately does not call `storage._record_api_reply_metric`
+This endpoint deliberately does not call `storage.record_agent_write_metric`
 (ADR 0031): that metric measures the agent's own response latency from the
 *comment's own timestamp* to *now*, and landing is a precursor step taken
 immediately on receiving the notification, before the agent has decided how

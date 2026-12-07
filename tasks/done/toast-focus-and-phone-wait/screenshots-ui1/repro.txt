@@ -1,0 +1,12 @@
+1280 en 0: BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon | BODY.bg-slate-50 text-slate-800 fon
+1280 en 1: BUTTON.resolve-toggle text-xs font-no | BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon
+1280 en 2: BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon | BODY.bg-slate-50 text-slate-800 fon
+1280 pl 0: BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon | BODY.bg-slate-50 text-slate-800 fon
+1280 pl 1: BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon | BODY.bg-slate-50 text-slate-800 fon
+1280 pl 2: BUTTON.resolve-toggle text-xs font-no | BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon
+768 en 0: BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon | BODY.bg-slate-50 text-slate-800 fon
+768 en 1: BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon | BODY.bg-slate-50 text-slate-800 fon
+768 en 2: BUTTON.resolve-toggle text-xs font-no | BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon
+768 pl 0: BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon | BODY.bg-slate-50 text-slate-800 fon
+768 pl 1: BUTTON.resolve-toggle text-xs font-no | BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon
+768 pl 2: BUTTON.resolve-toggle text-xs font-no | BODY.bg-slate-50 text-slate-800 fon | BODY.bg-slate-50 text-slate-800 fon

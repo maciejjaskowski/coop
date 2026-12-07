@@ -55,10 +55,30 @@ unchanged):
    doc. (We never register for a group's own `events.jsonl` stream --
    see `watch_group`'s docstring for why new docs are picked up by polling
    `GET /api/docs?group=` instead.)
-2. Anything else lacking a `text`/`section_id` (e.g. `tag_request`): no
+2. `hand_over_request` whose `agent_id` matches ours (ADR 0056): the bridge
+   asks pi for the updated shared note, proposes it through
+   `POST /api/shared-note/propose` and answers through
+   `POST /api/hand-over/answer`. When pi is paused or crashes, returns an
+   empty note, or the hub refuses the proposal, the bridge posts a reply in
+   General that says why and still answers, so the page shows the hand-over
+   as done with no proposal instead of timing out. When the bridge cannot
+   read the hub state to check the request, it answers without confirming
+   the request is still open; the hub refuses the answer unless the
+   hand-over is pending, and only an accepted answer is followed by the
+   General reply naming the reason, so a replayed done or timed-out request
+   draws neither. If the hub is unreachable for the answer too, nothing is
+   posted. A request for another agent is ignored.
+3. Anything else lacking a `text`/`section_id` (e.g. `tag_request`): no
    opinion, skipped -- unlike the SKILL.md agent loop, this bridge never
-   applies tags, creates sections, or makes any edit/discuss judgment call.
-3. A normal comment: always landed first (`POST /api/comment/land`), so it
+   applies tags or makes any edit/discuss judgment call.
+4. A comment carrying `new_section_title` (browser-created section, its
+   `section_id` is the `__doc__` placeholder) or `new_item_title` (legacy
+   sub-thread under `section_id`): the section/item is first created through
+   `POST /api/section` / `POST /api/item` with our `agent_id`, and the
+   returned id replaces `section_id` for everything below -- landing, the
+   `pi` prompt and every reply. If that creation fails the line is logged
+   and skipped, like a failed land.
+5. A normal comment: always landed first (`POST /api/comment/land`), so it
    stays visible in the doc's own state regardless of what happens next.
    Then, unless this doc's bridge is currently paused:
    - if paused and the comment's text contains "restart" (case-insensitive):
@@ -72,9 +92,22 @@ unchanged):
      landed (visible) but is not fed to pi and draws no further reply --
      avoids re-raising the crash flag on every single comment made while
      paused.
-   - otherwise: fed verbatim to `Bridge.send()`. A `BridgeCrashed` pauses
+   - otherwise: fed to `Bridge.send()`. A comment that starts with `/` (a pi
+     slash command) is always verbatim and the block waits for the next
+     normal comment. Other comments are verbatim unless the doc's active agent
+     instructions (ADR 0056, `GET /api/agent-instructions`) differ from what
+     this doc's pi process was last given: then a block with the active text
+     and its hooks is put before the comment text. A `BridgeCrashed` pauses
      the doc and posts the crash-flag reply; a normal reply posts pi's own
-     response text back, verbatim, via `POST /api/reply`.
+     response text back, verbatim, via `POST /api/reply`. When pi already
+     posted its answer through `POST /api/reply` itself during the turn
+     (`BridgeReply.posted_own_reply`), the bridge does not post the final text
+     -- that would show the same answer twice -- but it still posts the
+     thinking (adr/0047) as a `kind="thinking"` reply, before pi's own reply
+     (the bridge hands it over through `post_thinking` when pi's reply call
+     is complete, before pi runs it), and marks the comment `answered`. Pi
+     sends the `comment_id` it was given in its own `POST /api/reply`, which
+     links its reply to the comment.
 
 Crash isolation is now at thread granularity rather than the shared-loop
 `try`/`except` it used to be: a `hub.land()` failure or a `BridgeCrashed`
@@ -97,28 +130,60 @@ cycle, not the whole bridge process.
 """
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Callable, cast
 
 from bridges.base import Bridge, BridgeCrashed
-from bridges.hub_client import HubClient, UnknownSinceId
+from bridges.config import DEFAULT_HEARTBEAT_INTERVAL_SECONDS, LOGGER_NAME
+from bridges.hub_client import STATE_ROUTE, HubClient, UnknownSinceId
 
-logger = logging.getLogger("pi_bridge")
+logger = logging.getLogger(LOGGER_NAME)
 
 RESTART_KEYWORD = "restart"
+NEW_SECTION_TITLE_FIELD = "new_section_title"
+NEW_ITEM_TITLE_FIELD = "new_item_title"
+FALLBACK_SECTION_ID = "general"
+HUB_ERROR_FIELD = "error"
 
 CRASH_REPLY = (
     "pi-rpc bridge: the Pi process for this doc crashed and has been "
     "paused -- say 'restart' to resume."
 )
+SECTION_NOT_CREATED_REPLY = (
+    "pi-rpc bridge: the section \"{title}\" was not created ({reason}). "
+    "Your comment is kept here in General."
+)
 RESTART_REPLY = "pi-rpc bridge: restarted the Pi process for this doc."
 
+HAND_OVER_REQUEST_TYPE = "hand_over_request"
+
+HAND_OVER_PROMPT_TEMPLATE = (
+    "The owner hands this thread over to a fresh agent (hand-over {hand_over_id}). Read the shared note "
+    "(GET {state_route}?doc={doc}) and the thread, then write the updated shared note for the fresh agent. "
+    "Do not post it and do not call POST /api/reply. Your closing text must be only the full text of the "
+    "updated shared note."
+)
+HAND_OVER_FAILED_REPLY = (
+    "pi-rpc bridge: the hand-over could not produce a shared note ({reason}). "
+    "No note was proposed: skip the proposal and stop this agent."
+)
+HAND_OVER_PENDING_STATUS = "pending"
+HAND_OVER_EMPTY_NOTE_REASON = "the agent returned an empty note"
+HAND_OVER_POSTED_OWN_REPLY_REASON = "the agent posted its own reply instead of returning the note"
+HAND_OVER_STATE_READ_REASON = "the bridge could not read the hub state to check the request"
+HAND_OVER_PAUSED_REASON = "the Pi process for this doc is paused"
+
 DEFAULT_POLL_INTERVAL_SECONDS = 1.5
+
+INSTRUCTIONS_BLOCK_TEMPLATE = "<agent_instructions>\n{body}\n</agent_instructions>\n"
+INSTRUCTIONS_HOOK_TEMPLATE = '<hook event="{event}">{text}</hook>'
+INSTRUCTIONS_CLEARED_BODY = "The owner removed the extra agent instructions. Follow only the base instructions."
 
 
 class _CursorStore:
@@ -191,6 +256,7 @@ class _DocState:
     # Never touched by any *other* doc's thread.
     stop_event: threading.Event = field(default_factory=threading.Event)
     thread: threading.Thread | None = None
+    instructions_signature_sent: str | None = None
 
 
 class PiBridgeDaemon:
@@ -201,8 +267,13 @@ class PiBridgeDaemon:
         agent_id: str,
         poll_interval_seconds: float = DEFAULT_POLL_INTERVAL_SECONDS,
         cursor_path: Path | None = None,
+        heartbeat_interval_seconds: float = DEFAULT_HEARTBEAT_INTERVAL_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
     ):
         self._hub = hub
+        self._heartbeat_interval_seconds = heartbeat_interval_seconds
+        self._clock = clock
+        self._last_heartbeat_at: float | None = None
         self._bridge = bridge
         self._agent_id = agent_id
         self._poll_interval_seconds = poll_interval_seconds
@@ -278,6 +349,22 @@ class PiBridgeDaemon:
                 continue
             self.watch_group(group)
 
+    def _send_heartbeats_when_due(self) -> None:
+        now = self._clock()
+        if (
+            self._last_heartbeat_at is not None
+            and now - self._last_heartbeat_at < self._heartbeat_interval_seconds
+        ):
+            return
+        self._last_heartbeat_at = now
+        with self._lock:
+            docs = list(self._docs)
+        for doc in docs:
+            try:
+                self._hub.heartbeat(doc, self._agent_id)
+            except Exception:
+                logger.exception("doc %s: heartbeat failed, will retry next interval", doc)
+
     def poll_once(self, require_marker: bool = True) -> None:
         # Main-thread side of the loop: discovery only. A doc's own comment
         # catch-up/land/feed/reply handling runs continuously on that doc's
@@ -294,6 +381,7 @@ class PiBridgeDaemon:
         # just stall discovery for a cycle. Same isolation discipline as
         # _run_doc_worker's own per-doc try/except below, just at the main
         # thread's discovery granularity instead.
+        self._send_heartbeats_when_due()
         try:
             self.refresh_watched_groups(require_marker)
         except Exception:
@@ -351,6 +439,27 @@ class PiBridgeDaemon:
             self._cursor_store.save(doc, doc_state.since_id)
         return keep_going
 
+    def _instructions_prefix(self, doc: str, doc_state: _DocState) -> tuple[str, str | None]:
+        try:
+            active = self._hub.agent_instructions(doc)
+        except Exception as e:
+            logger.error("doc %s: reading agent instructions failed: %s", doc, e)
+            return "", None
+        signature = json.dumps(active, sort_keys=True) if active is not None else None
+        if signature == doc_state.instructions_signature_sent:
+            return "", None
+        if active is None:
+            return INSTRUCTIONS_BLOCK_TEMPLATE.format(body=INSTRUCTIONS_CLEARED_BODY), signature
+        hooks = [
+            INSTRUCTIONS_HOOK_TEMPLATE.format(event=event, text=hook_text)
+            for event, hook_text in (active.get("hooks") or {}).items()
+        ]
+        block = INSTRUCTIONS_BLOCK_TEMPLATE.format(body="\n".join([str(active.get("text", "")), *hooks]))
+        return block, signature
+
+    def _post_thinking(self, doc: str, section_id: str, thinking: str) -> None:
+        self._hub.reply(doc, section_id, thinking, self._agent_id, kind="thinking")
+
     def _handle_line(self, doc: str, doc_state: _DocState, line: dict[str, Any]) -> bool:
         """Returns False if this line was a stop_listening addressed to us
         (the doc's watch has been dropped); True otherwise."""
@@ -363,12 +472,23 @@ class PiBridgeDaemon:
                 return False
             return True
 
+        if line.get("type") == HAND_OVER_REQUEST_TYPE:
+            if line.get("agent_id") == self._agent_id:
+                self._handle_hand_over(doc, doc_state, line)
+            return True
+
         if "text" not in line or not line.get("section_id"):
             return True  # a control line this bridge has no opinion on (tag_request, task_done, ...)
 
-        section_id = line["section_id"]
         text = line["text"] or ""
         comment_id = line["id"]
+
+        try:
+            section_id = self._resolve_section_id(doc, line)
+        except Exception as e:
+            logger.error("doc %s: section creation failed for comment %s: %s", doc, comment_id, e)
+            self._report_failed_creation(doc, line, e)
+            return True
 
         try:
             self._hub.land(doc, section_id, comment_id)
@@ -385,15 +505,40 @@ class PiBridgeDaemon:
             if RESTART_KEYWORD in text.lower():
                 self._bridge.restart(doc)
                 doc_state.paused = False
+                doc_state.instructions_signature_sent = None
                 self._hub.reply(doc, section_id, RESTART_REPLY, self._agent_id)
             return True
 
         try:
-            reply = self._bridge.send(doc, text, section_id)
+            self._hub.reply(doc, section_id, "", self._agent_id, comment_id=comment_id, comment_state="working")
+        except Exception as e:
+            logger.error("doc %s: working state failed for comment %s: %s", doc, comment_id, e)
+
+        prefix, signature = ("", None) if text.startswith("/") else self._instructions_prefix(doc, doc_state)
+        try:
+            reply = self._bridge.send(
+                doc,
+                prefix + text,
+                section_id,
+                comment_id,
+                post_thinking=functools.partial(self._post_thinking, doc, section_id),
+            )
         except BridgeCrashed as e:
             doc_state.paused = True
+            doc_state.instructions_signature_sent = None
             logger.error("doc %s: pi process crashed: %s", doc, e)
             self._hub.reply(doc, section_id, CRASH_REPLY, self._agent_id)
+            return True
+
+        if prefix:
+            doc_state.instructions_signature_sent = signature
+
+        if reply.posted_own_reply:
+            if reply.thinking:
+                self._hub.reply(doc, section_id, reply.thinking, self._agent_id, kind="thinking")
+            self._hub.reply(
+                doc, section_id, "", self._agent_id, comment_id=comment_id, comment_state="answered"
+            )
             return True
 
         # The thinking reply (adr/0047), when present, is posted before the
@@ -403,8 +548,104 @@ class PiBridgeDaemon:
         # reply, same as before this field existed.
         if reply.thinking:
             self._hub.reply(doc, section_id, reply.thinking, self._agent_id, kind="thinking")
-        self._hub.reply(doc, section_id, reply.text, self._agent_id)
+        self._hub.reply(doc, section_id, reply.text, self._agent_id, comment_id=comment_id)
         return True
+
+    def _handle_hand_over(self, doc: str, doc_state: _DocState, line: dict[str, Any]) -> None:
+        hand_over_id = cast(str, line["id"])
+        try:
+            if not self._is_open_hand_over(doc, hand_over_id):
+                return
+        except Exception as e:
+            logger.error("doc %s: reading hand-over state failed: %s", doc, e)
+            if self._answer_hand_over(doc, hand_over_id):
+                self._report_failed_hand_over(doc, HAND_OVER_STATE_READ_REASON)
+            return
+        try:
+            note = self._produce_hand_over_note(doc, doc_state, hand_over_id)
+            self._hub.propose_shared_note(doc, note)
+        except Exception as e:
+            logger.error("doc %s: hand-over %s failed: %s", doc, hand_over_id, e)
+            self._report_failed_hand_over(doc, str(e) or type(e).__name__)
+        self._answer_hand_over(doc, hand_over_id)
+
+    def _is_open_hand_over(self, doc: str, hand_over_id: str) -> bool:
+        current = self._hub.open_hand_over(doc)
+        if current is None:
+            return False
+        return bool(current.get("id") == hand_over_id and current.get("status") == HAND_OVER_PENDING_STATUS)
+
+    def _produce_hand_over_note(self, doc: str, doc_state: _DocState, hand_over_id: str) -> str:
+        if doc_state.paused:
+            raise RuntimeError(HAND_OVER_PAUSED_REASON)
+        prompt = HAND_OVER_PROMPT_TEMPLATE.format(
+            doc=doc, hand_over_id=hand_over_id, state_route=STATE_ROUTE
+        )
+        prefix, signature = self._instructions_prefix(doc, doc_state)
+        try:
+            reply = self._bridge.send(doc, prefix + prompt, FALLBACK_SECTION_ID, hand_over_id)
+        except BridgeCrashed:
+            doc_state.paused = True
+            doc_state.instructions_signature_sent = None
+            raise
+        if prefix:
+            doc_state.instructions_signature_sent = signature
+        if reply.posted_own_reply:
+            raise RuntimeError(HAND_OVER_POSTED_OWN_REPLY_REASON)
+        if not reply.text.strip():
+            raise RuntimeError(HAND_OVER_EMPTY_NOTE_REASON)
+        return reply.text
+
+    def _report_failed_hand_over(self, doc: str, reason: str) -> None:
+        try:
+            self._hub.reply(
+                doc, FALLBACK_SECTION_ID, HAND_OVER_FAILED_REPLY.format(reason=reason), self._agent_id
+            )
+        except Exception as e:
+            logger.error("doc %s: reporting the failed hand-over failed: %s", doc, e)
+
+    def _answer_hand_over(self, doc: str, hand_over_id: str) -> bool:
+        try:
+            self._hub.answer_hand_over(doc, hand_over_id, self._agent_id)
+        except Exception as e:
+            logger.error("doc %s: hand-over answer %s failed: %s", doc, hand_over_id, e)
+            return False
+        return True
+
+    def _report_failed_creation(self, doc: str, line: dict[str, Any], error: Exception) -> None:
+        title = line.get(NEW_SECTION_TITLE_FIELD) or line.get(NEW_ITEM_TITLE_FIELD)
+        reason = self._hub_error_reason(error)
+        try:
+            self._hub.land(doc, FALLBACK_SECTION_ID, line["id"])
+            self._hub.reply(
+                doc,
+                FALLBACK_SECTION_ID,
+                SECTION_NOT_CREATED_REPLY.format(title=title, reason=reason),
+                self._agent_id,
+                comment_id=line["id"],
+            )
+        except Exception as e:
+            logger.error("doc %s: reporting failed creation for %s failed: %s", doc, line["id"], e)
+
+    @staticmethod
+    def _hub_error_reason(error: Exception) -> str:
+        response = getattr(error, "response", None)
+        if response is not None:
+            try:
+                return str(response.json()[HUB_ERROR_FIELD])
+            except (ValueError, KeyError, TypeError):
+                pass
+        return str(error)
+
+    def _resolve_section_id(self, doc: str, line: dict[str, Any]) -> str:
+        section_id = cast(str, line["section_id"])
+        if line.get(NEW_SECTION_TITLE_FIELD):
+            return self._hub.create_section(doc, line[NEW_SECTION_TITLE_FIELD], self._agent_id)
+        if line.get(NEW_ITEM_TITLE_FIELD):
+            return self._hub.create_item(
+                doc, section_id, line[NEW_ITEM_TITLE_FIELD], self._agent_id
+            )
+        return section_id
 
     def stop_all(self, timeout: float | None = 2.0) -> None:
         """Signals every currently-running doc worker thread to stop after

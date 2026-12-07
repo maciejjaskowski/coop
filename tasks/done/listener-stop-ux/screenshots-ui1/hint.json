@@ -1,0 +1,138 @@
+{
+ "start": {
+  "hintHidden": false,
+  "hintText": "Agents: 20. Scroll the list to see all.",
+  "hint": {
+   "w": 992,
+   "h": 16,
+   "x": 272,
+   "y": 158,
+   "vis": true
+  },
+  "list": {
+   "sh": 88,
+   "ch": 56
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Stop agent agent-00"
+   ],
+   [
+    24,
+    24,
+    "Stop agent agent-01"
+   ],
+   [
+    24,
+    24,
+    "Stop agent agent-02"
+   ]
+  ],
+  "nstops": 20,
+  "bar": {
+   "w": 50,
+   "h": 24,
+   "x": 1214,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Stop all 20 agents"
+ },
+ "after_stop": "Agents: 19. Scroll the list to see all.",
+ "resize375": {
+  "hintHidden": false,
+  "hintText": "Agents: 19. Scroll the list to see all.",
+  "hint": {
+   "w": 343,
+   "h": 16,
+   "x": 16,
+   "y": 292,
+   "vis": true
+  },
+  "list": {
+   "sh": 484,
+   "ch": 96
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    44,
+    44,
+    "Stop agent agent-01"
+   ],
+   [
+    44,
+    44,
+    "Stop agent agent-02"
+   ],
+   [
+    44,
+    44,
+    "Stop agent agent-03"
+   ]
+  ],
+  "nstops": 19,
+  "bar": {
+   "w": 48,
+   "h": 44,
+   "x": 311,
+   "y": 6,
+   "vis": true
+  },
+  "barLabel": "Stop all 19 agents"
+ },
+ "resize1440": "Agents: 19. Scroll the list to see all.",
+ "after_17_stops": {
+  "hintHidden": true,
+  "hintText": "Agents: 12. Scroll the list to see all.",
+  "hint": {
+   "w": 0,
+   "h": 0,
+   "x": 0,
+   "y": 0,
+   "vis": false
+  },
+  "list": {
+   "sh": 32,
+   "ch": 32
+  },
+  "docOverflowX": 0,
+  "hintClipped": false,
+  "stops": [
+   [
+    24,
+    24,
+    "Stop agent agent-17"
+   ],
+   [
+    24,
+    24,
+    "Stop agent agent-18"
+   ],
+   [
+    24,
+    24,
+    "Stop agent agent-19"
+   ]
+  ],
+  "nstops": 3,
+  "bar": {
+   "w": 41,
+   "h": 24,
+   "x": 1383,
+   "y": 16,
+   "vis": true
+  },
+  "barLabel": "Stop all 3 agents"
+ },
+ "space_stop_left": [
+  "agent-01"
+ ],
+ "focus_after_space": "BUTTON#.Stop agent agent-01",
+ "bar_enter_left": 0
+}

@@ -58,15 +58,15 @@ class AttachmentTooLarge(ValueError):
 
 
 def doc_exists(slug: str) -> bool:
-    # Deliberately a directory check, not storage._load_doc_state -- same
+    # Deliberately a directory check, not storage.load_doc_state -- same
     # shallow-existence convention notes.py's own doc_exists already uses;
     # this module has no business parsing state.json just to confirm a doc
     # exists.
-    return storage._doc_dir(slug).is_dir()
+    return storage.doc_dir(slug).is_dir()
 
 
 def _uploads_dir(slug: str) -> Path:
-    return storage._doc_dir(slug) / "uploads"
+    return storage.doc_dir(slug) / "uploads"
 
 
 def _safe_extension(original_filename: str) -> str:
@@ -82,7 +82,7 @@ def save_attachment(slug: str, original_filename: str, data: bytes) -> str:
     if len(data) > MAX_ATTACHMENT_BYTES:
         raise AttachmentTooLarge(len(data))
     filename = f"{uuid.uuid4().hex}{_safe_extension(original_filename)}"
-    with storage._write_lock:
+    with storage.write_lock:
         uploads_dir = _uploads_dir(slug)
         uploads_dir.mkdir(parents=True, exist_ok=True)
         (uploads_dir / filename).write_bytes(data)

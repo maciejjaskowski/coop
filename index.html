@@ -2,85 +2,163 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Interactive docs</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.ico">
+<script>
+const PAGE_FILE_SUFFIX = /(\/[^/]+\/doc\.html|\/archive\.html|\/archive|\/index\.html)?\/?$/;
+const FAVICON_ROUTE = "/favicon.ico";
+const LEADING_SLASHES = /^\/{2,}/;
+const PATH_PREFIX = location.pathname.replace(LEADING_SLASHES, "/").replace(PAGE_FILE_SUFFIX, "");
+document.querySelector("link[rel='icon']").href = PATH_PREFIX + FAVICON_ROUTE;
+const PAGE_MAIN_SCRIPT_ID = "page-main-script";
+const SHARED_SCRIPT_ERROR_ID = "shared-script-error";
+const LOADER_LANGUAGE_KEY = "interactive-doc-lang";
+const LOADER_BASE_LANGUAGE = "en";
+const SHARED_SCRIPT_ERROR_HTML = `<div id="${SHARED_SCRIPT_ERROR_ID}" role="alert" class="flex shrink-0 flex-wrap items-center gap-3 border-b border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+  <p class="min-w-0 flex-1" data-i18n-text="page.shared_script_failed"></p>
+  <button type="button" class="min-h-11 min-w-11 rounded bg-rose-700 px-4 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-900 focus-visible:ring-offset-2 focus-visible:ring-offset-rose-50" data-i18n-text="page.shared_script_reload"></button>
+</div>`;
+function loaderMessage(key) {
+  let stored = null;
+  try {
+    stored = localStorage.getItem(LOADER_LANGUAGE_KEY);
+  } catch (error) {
+    stored = null;
+  }
+  const preferred = [stored, navigator.language].map(tag => String(tag || "").toLowerCase().split("-")[0]);
+  const language = preferred.find(tag => Object.hasOwn(MESSAGE_CATALOGS, tag)) || LOADER_BASE_LANGUAGE;
+  return MESSAGE_CATALOGS[language][key] ?? MESSAGE_CATALOGS[LOADER_BASE_LANGUAGE][key];
+}
+function showSharedScriptError() {
+  document.body.insertAdjacentHTML("afterbegin", SHARED_SCRIPT_ERROR_HTML);
+  const banner = document.getElementById(SHARED_SCRIPT_ERROR_ID);
+  banner.querySelectorAll("[data-i18n-text]").forEach(element => { element.textContent = loaderMessage(element.dataset.i18nText); });
+  banner.querySelector("button").addEventListener("click", () => location.reload());
+}
+function reportSharedScriptFailure(error) {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", showSharedScriptError, { once: true });
+  } else {
+    showSharedScriptError();
+  }
+  throw error;
+}
+function loadSharedScripts(routes) {
+  return Promise.all(routes.map(route => new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = PATH_PREFIX + route;
+    script.async = false;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("shared script failed to load: " + route));
+    document.head.append(script);
+  }))).catch(reportSharedScriptFailure);
+}
+function runPageMainScript() {
+  const main = document.createElement("script");
+  main.textContent = document.getElementById(PAGE_MAIN_SCRIPT_ID).textContent;
+  document.body.append(main);
+}
+</script>
+<title data-i18n-text="index.title"></title>
 <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans leading-relaxed h-screen overflow-hidden">
-<div class="flex h-screen">
-  <div id="left-pane" class="w-96 shrink-0 border-r border-slate-200 overflow-y-auto px-6 py-10 transition-all duration-150">
-    <div class="flex items-center justify-between mb-6">
-      <h1 class="text-2xl font-bold">Interactive docs</h1>
-      <span id="sensitive-badge" class="hidden text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">Sensitive information</span>
+<body class="bg-slate-50 text-slate-800 font-sans leading-relaxed h-screen overflow-hidden flex flex-col">
+<div class="flex min-h-0 flex-1">
+  <div id="left-pane" class="w-full max-w-96 min-w-0 shrink border-r border-slate-200 overflow-y-auto px-6 py-10 transition-all duration-150">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+      <h1 class="text-2xl font-bold" data-i18n-text="index.heading"></h1>
+      <span id="sensitive-badge" class="hidden text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-2 py-0.5" data-i18n-text="index.sensitive_badge"></span>
       <div class="flex items-center gap-3">
-        <a href="/api/instructions" target="_blank" class="text-xs text-slate-400 hover:text-indigo-600">New agent? Get protocol →</a>
-        <button type="button" id="add-group-btn" class="text-xs text-slate-400 hover:text-indigo-600">+ Add group</button>
+        <button type="button" id="settings-toggle" aria-expanded="false" aria-controls="settings-panel"
+          class="inline-flex items-center justify-center min-h-8 min-w-8 max-[768px]:min-h-11 max-[768px]:min-w-11 rounded text-lg text-slate-600 hover:text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          data-i18n-title="index.settings_title" data-i18n-aria-label="index.settings_title">⚙</button>
+        <a href="/api/instructions" data-route="/api/instructions" target="_blank" class="text-xs text-slate-400 hover:text-indigo-600" data-i18n-text="index.protocol_link"></a>
+        <button type="button" id="add-group-btn" class="text-xs text-slate-400 hover:text-indigo-600" data-i18n-text="index.add_group"></button>
+      </div>
+    </div>
+    <div id="settings-panel" class="hidden mb-6 rounded border border-slate-200 bg-white p-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="language-switcher-label" class="text-sm text-slate-600" data-i18n-text="language.switcher"></span>
+        <div id="language-switcher" role="group" aria-labelledby="language-switcher-label" class="flex items-center gap-1"></div>
       </div>
     </div>
     <form id="new-doc-form" class="flex flex-col gap-2 mb-6">
-      <input id="new-doc-title" type="text" placeholder="New thread title…" required
+      <input id="new-doc-title" type="text" data-i18n-placeholder="index.new_thread_title_placeholder" required
         class="border border-slate-300 rounded px-3 py-2 text-sm">
-      <input id="new-doc-group" type="text" placeholder="Group (optional)…"
+      <input id="new-doc-group" type="text" data-i18n-placeholder="index.new_thread_group_placeholder"
         class="border border-slate-300 rounded px-3 py-2 text-sm">
-      <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded">New thread</button>
+      <button class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded" data-i18n-text="index.new_thread_submit"></button>
     </form>
+    <p id="new-doc-notice" role="status" class="text-amber-700 text-sm mb-4 break-all hidden"></p>
     <p id="new-doc-error" class="text-rose-600 text-sm mb-4 hidden"></p>
     <div id="list" class="space-y-3"></div>
-    <p id="empty" class="text-slate-400 text-sm hidden">No docs yet. Ask Claude Code to add one.</p>
-    <a href="/archive" class="block mt-6 text-xs text-slate-400 hover:text-indigo-600">Archived threads →</a>
+    <p id="empty" class="text-slate-400 text-sm hidden" data-i18n-text="index.empty"></p>
+    <a href="/archive" data-route="/archive" class="block mt-6 text-xs text-slate-400 hover:text-indigo-600" data-i18n-text="index.archived_link"></a>
   </div>
+  <span id="phone-layout-probe" class="hidden max-md:block" aria-hidden="true"></span>
   <button type="button" id="toggle-left-pane"
-    class="shrink-0 w-4 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-indigo-600 text-xs border-r border-slate-200"
-    title="Collapse/expand thread list">◂</button>
-  <div id="right-pane" class="flex-1 relative bg-white">
-    <div id="right-empty" class="h-full flex items-center justify-center text-slate-400 text-sm">
-      Select a thread on the left to open it here.
-    </div>
+    class="shrink-0 w-4 max-md:w-11 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-indigo-600 text-xs border-r border-slate-200"
+    data-i18n-title="index.toggle_pane_title">◂</button>
+  <div id="right-pane" class="flex-1 min-w-0 relative overflow-hidden bg-white">
+    <div id="right-empty" class="h-full flex items-center justify-center text-slate-400 text-sm" data-i18n-text="index.select_thread"></div>
     <iframe id="doc-frame" class="hidden w-full h-full border-0"></iframe>
   </div>
 </div>
-<script>
+<script>const MESSAGE_CATALOGS = {{MESSAGE_CATALOGS}};</script>
+<script type="text/plain" id="page-main-script">
+applyPageMessages();
+const UI_CONFIG = {{UI_CONFIG}};
 const SENSITIVE_MODE = "{{SENSITIVE_MODE}}" === "1";
+window[SENSITIVE_MEMORY_STORE_NAME] = new Map();
 if (SENSITIVE_MODE) document.getElementById("sensitive-badge").classList.remove("hidden");
+
+document.querySelectorAll("a[data-route]").forEach(a => { a.href = PATH_PREFIX + a.dataset.route; });
+
+const SECONDS_PER_MINUTE = 60;
+function silentText(seconds) {
+  return seconds == null ? t("index.silent_unknown") : t("index.silent_for", { minutes: Math.max(1, Math.ceil(seconds / SECONDS_PER_MINUTE)) });
+}
 
 function docCardHtml(d) {
   const listeners = d.listeners || [];
   const listenersLine = listeners.length === 0 ? "" : `
     <div class="text-slate-400 text-xs mt-1">
-      listening: ${listeners.map(l => `
-        <span class="inline-flex items-center gap-1 mr-2">
-          ${l.agent_id}
-          <button type="button" data-doc="${d.slug}" data-agent="${l.agent_id}"
+      ${escapeHtml(t("index.listening"))} ${listeners.map(l => `
+        <span class="doc-listener inline-flex items-center gap-1 mr-2 ${l.silent ? "text-slate-400" : ""}" data-agent="${escapeHtml(l.agent_id)}"${l.silent ? ` data-silent="true"` : ""}>
+          ${escapeHtml(l.silent ? `${l.agent_id} - ${silentText(l.silent_seconds)}` : l.agent_id)}
+          <button type="button" data-doc="${escapeHtml(d.slug)}" data-agent="${escapeHtml(l.agent_id)}"
             class="clear-listener text-slate-400 hover:text-rose-600 leading-none">&times;</button>
         </span>`).join("")}
     </div>`;
-  const unreadDot = d.has_unread ? `<span class="inline-block w-2 h-2 rounded-full bg-rose-500 mr-2 align-middle" title="unread"></span>` : "";
-  const TAG_LABELS = { "done": "done", "in-progress": "in-progress", "waiting-for-reply": "waiting" };
+  const unreadDot = d.has_unread ? `<span class="inline-block w-2 h-2 rounded-full bg-rose-500 mr-2 align-middle" title="${escapeHtml(t("index.unread_title"))}"></span>` : "";
+  const TAG_LABELS = { "done": "index.tag.done", "in-progress": "index.tag.in_progress", "waiting-for-reply": "index.tag.waiting" };
   const TAG_CLS = { "done": "text-emerald-600", "in-progress": "text-indigo-600", "waiting-for-reply": "text-amber-600" };
   const counts = d.tag_counts || {};
   const tagCountsLine = Object.keys(TAG_LABELS)
     .filter(k => counts[k] > 0)
-    .map(k => `<span class="${TAG_CLS[k]} font-semibold">${counts[k]} ${TAG_LABELS[k]}</span>`)
+    .map(k => `<span class="${TAG_CLS[k]} font-semibold">${counts[k]} ${escapeHtml(t(TAG_LABELS[k]))}</span>`)
     .join(" · ");
-  const WORK_STATUS_LABELS = { not_started: "not started", queued: "queued", in_progress: "in progress", finished: "finished" };
+  const WORK_STATUS_LABELS = { not_started: "index.work_status.not_started", queued: "index.work_status.queued", in_progress: "index.work_status.in_progress", finished: "index.work_status.finished" };
   const WORK_STATUS_CLS = { not_started: "text-slate-500", queued: "text-amber-600", in_progress: "text-indigo-600", finished: "text-emerald-600" };
   const workStatusCounts = d.work_status_counts || {};
   const workStatusCountsLine = Object.keys(WORK_STATUS_LABELS)
     .filter(k => workStatusCounts[k] > 0)
-    .map(k => `<span class="${WORK_STATUS_CLS[k]} font-semibold">${workStatusCounts[k]} ${WORK_STATUS_LABELS[k]}</span>`)
+    .map(k => k === "in_progress" && d.agent_silent_seconds != null
+      ? `<span class="agent-silent-status text-slate-400 font-semibold" data-silent="true">${escapeHtml(t("index.agent_silent", { count: workStatusCounts[k], silence: silentText(d.agent_silent_seconds) }))}</span>`
+      : `<span class="${WORK_STATUS_CLS[k]} font-semibold">${workStatusCounts[k]} ${escapeHtml(t(WORK_STATUS_LABELS[k]))}</span>`)
     .join(" · ");
   const isSelected = d.slug === currentSlug;
   return `
-  <div data-thread-card="${d.slug}" class="flex items-start justify-between gap-3 bg-white border rounded-lg px-5 py-4 hover:border-indigo-400 ${isSelected ? "border-indigo-500 ring-1 ring-indigo-300" : "border-slate-200"}">
+  <div data-thread-card="${escapeHtml(d.slug)}" class="flex items-start justify-between gap-3 bg-white border rounded-lg px-5 py-4 hover:border-indigo-400 ${isSelected ? "border-indigo-500 ring-1 ring-indigo-300" : "border-slate-200"}">
     <div class="min-w-0">
-      <a href="/${d.slug}/doc.html" data-slug="${d.slug}" class="thread-link">
-        ${unreadDot}<span class="font-semibold text-indigo-700">${d.title}</span>
-        <span class="text-slate-400 text-xs ml-2">/${d.slug}/</span>
+      <a href="${PATH_PREFIX}/${encodeURIComponent(d.slug)}/doc.html" data-slug="${escapeHtml(d.slug)}" class="thread-link block min-w-0">
+        <span class="block truncate font-semibold text-indigo-700" data-thread-title title="${escapeHtml(d.title)}">${unreadDot}${escapeHtml(d.title)}</span>
+        <span class="block truncate text-slate-400 text-xs" data-thread-slug title="/${escapeHtml(d.slug)}/">/${escapeHtml(d.slug)}/</span>
       </a>
       ${tagCountsLine ? `<div class="text-xs mt-1">${tagCountsLine}</div>` : ""}
       ${workStatusCountsLine ? `<div class="text-xs mt-1">${workStatusCountsLine}</div>` : ""}
       ${listenersLine}
     </div>
-    <button type="button" data-doc="${d.slug}" class="archive-doc shrink-0 text-xs text-slate-400 hover:text-indigo-600">Archive</button>
+    <button type="button" data-doc="${escapeHtml(d.slug)}" class="archive-doc shrink-0 text-xs text-slate-400 hover:text-indigo-600">${escapeHtml(t("index.archive"))}</button>
   </div>`;
 }
 
@@ -129,7 +207,7 @@ function attachScrollTracking(frame, slug) {
   scrollListenerWin = win;
   const onScroll = () => {
     clearTimeout(scrollSaveTimer);
-    scrollSaveTimer = setTimeout(() => saveScrollPos(slug, win.scrollY), 200);
+    scrollSaveTimer = setTimeout(() => saveScrollPos(slug, win.scrollY), UI_CONFIG.scroll_save_delay_ms);
   };
   win.addEventListener("scroll", onScroll);
 
@@ -142,8 +220,11 @@ function attachScrollTracking(frame, slug) {
   // first load, which can reset scroll -- re-applying once near load time
   // covers that without fighting a user who has already started scrolling.
   restore();
-  setTimeout(restore, 600);
+  setTimeout(restore, UI_CONFIG.scroll_restore_delay_ms);
 }
+
+const phoneLayoutProbe = document.getElementById("phone-layout-probe");
+const isPhoneLayout = () => getComputedStyle(phoneLayoutProbe).display !== "none";
 
 function selectDoc(slug, { pushState = true } = {}) {
   flushCurrentScrollPos();
@@ -153,7 +234,7 @@ function selectDoc(slug, { pushState = true } = {}) {
   const empty = document.getElementById("right-empty");
   if (slug) {
     frame.onload = () => attachScrollTracking(frame, slug);
-    frame.src = `/${slug}/doc.html`;
+    frame.src = `${PATH_PREFIX}/${encodeURIComponent(slug)}/doc.html`;
     frame.classList.remove("hidden");
     empty.classList.add("hidden");
   } else {
@@ -168,6 +249,7 @@ function selectDoc(slug, { pushState = true } = {}) {
     else url.searchParams.delete("doc");
     history.pushState({ doc: slug }, "", url);
   }
+  if (slug && isPhoneLayout()) applyLeftPaneCollapsed(true);
   highlightSelected();
 }
 
@@ -200,22 +282,84 @@ function applyLeftPaneCollapsed(collapsed) {
     toggleLeftPaneBtn.textContent = "◂";
   }
 }
-applyLeftPaneCollapsed(localStorage.getItem("leftPaneCollapsed") === "1");
+const storedLeftPaneCollapsed = () => localStorage.getItem("leftPaneCollapsed") === "1";
+applyLeftPaneCollapsed(storedLeftPaneCollapsed());
+let wasPhoneLayout = isPhoneLayout();
+window.addEventListener("resize", () => {
+  const nowPhoneLayout = isPhoneLayout();
+  if (nowPhoneLayout === wasPhoneLayout) return;
+  wasPhoneLayout = nowPhoneLayout;
+  applyLeftPaneCollapsed(nowPhoneLayout ? Boolean(currentSlug) : storedLeftPaneCollapsed());
+});
 toggleLeftPaneBtn.addEventListener("click", () => {
   const collapsed = !leftPane.classList.contains("hidden");
   applyLeftPaneCollapsed(collapsed);
   localStorage.setItem("leftPaneCollapsed", collapsed ? "1" : "0");
 });
 
+const LANGUAGE_OPTION_CLASS = "language-option inline-flex items-center justify-center min-h-8 min-w-8 max-[768px]:min-h-11 max-[768px]:min-w-11 px-3 rounded border border-slate-300 bg-white text-sm text-slate-700 hover:text-indigo-700 aria-[pressed=true]:border-indigo-600 aria-[pressed=true]:bg-indigo-600 aria-[pressed=true]:font-semibold aria-[pressed=true]:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
+const settingsToggle = document.getElementById("settings-toggle");
+const settingsPanel = document.getElementById("settings-panel");
+const languageSwitcher = document.getElementById("language-switcher");
+
+function renderLanguageSwitcher() {
+  const active = pageLanguage();
+  for (const language of Object.keys(MESSAGE_CATALOGS)) {
+    let option = languageSwitcher.querySelector(`button[data-language="${language}"]`);
+    if (!option) {
+      option = document.createElement("button");
+      option.type = "button";
+      option.className = LANGUAGE_OPTION_CLASS;
+      option.dataset.language = language;
+      option.addEventListener("click", () => setPageLanguage(language));
+      languageSwitcher.appendChild(option);
+    }
+    option.textContent = t(`language.name.${language}`);
+    option.setAttribute("aria-pressed", String(language === active));
+  }
+}
+
+function setPageLanguage(language) {
+  writePageLanguage(language);
+  applyPageMessages();
+  renderLanguageSwitcher();
+  if (shownSlugNotice) showSlugNotice(shownSlugNotice);
+  load();
+}
+
+function setSettingsOpen(open) {
+  settingsPanel.classList.toggle("hidden", !open);
+  settingsToggle.setAttribute("aria-expanded", String(open));
+}
+
+settingsToggle.addEventListener("click", () => setSettingsOpen(settingsPanel.classList.contains("hidden")));
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || settingsPanel.classList.contains("hidden")) return;
+  setSettingsOpen(false);
+  settingsToggle.focus();
+});
+renderLanguageSwitcher();
+
+const noticeEl = document.getElementById("new-doc-notice");
+let shownSlugNotice = null;
+function showSlugNotice(data) {
+  shownSlugNotice = data;
+  noticeEl.classList.toggle("hidden", !data.slug_shortened);
+  if (data.slug_shortened) {
+    noticeEl.textContent = t("index.slug_shortened", { slug: data.slug });
+  }
+}
+
 async function createDoc(title, group) {
-  const body = group ? { title, group } : { title };
-  const res = await fetch("/api/docs", {
+  const body = { title, language: pageLanguage(), ...(group ? { group } : {}) };
+  const res = await fetch(PATH_PREFIX + "/api/docs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const data = await res.json();
   if (res.ok) {
+    showSlugNotice(data);
     selectDoc(data.slug);
     load();
   }
@@ -223,9 +367,9 @@ async function createDoc(title, group) {
 }
 
 document.getElementById("add-group-btn").addEventListener("click", async () => {
-  const group = prompt("Group name:");
+  const group = prompt(t("index.group_prompt"));
   if (!group || !group.trim()) return;
-  await fetch("/api/groups", {
+  await fetch(PATH_PREFIX + "/api/groups", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ group: group.trim() }),
@@ -235,8 +379,8 @@ document.getElementById("add-group-btn").addEventListener("click", async () => {
 
 async function load() {
   const [docsRes, groupsRes] = await Promise.all([
-    fetch("/api/docs"),
-    fetch("/api/groups"),
+    fetch(PATH_PREFIX + "/api/docs"),
+    fetch(PATH_PREFIX + "/api/groups"),
   ]);
   const docs = await docsRes.json();
   const allGroups = await groupsRes.json();
@@ -266,24 +410,24 @@ async function load() {
     const ra = byGroup.get(a).rank, rb = byGroup.get(b).rank;
     return ra !== rb ? ra - rb : a.localeCompare(b);
   });
-  const groupSectionHtml = (group, groupDocs) => `
+  const groupSectionHtml = (group, groupDocs, isUngrouped = false) => `
     <div class="mt-6 first:mt-0">
       <div class="flex items-center justify-between mb-2">
-        <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-400">${group}</h2>
-        <button type="button" data-group="${group}" class="add-thread-in-group text-xs text-slate-400 hover:text-indigo-600">+ Add thread</button>
+        <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-400">${escapeHtml(group)}</h2>
+        <button type="button" data-group="${escapeHtml(group)}"${isUngrouped ? " data-ungrouped" : ""} class="add-thread-in-group text-xs text-slate-400 hover:text-indigo-600">${escapeHtml(t("index.add_thread"))}</button>
       </div>
-      <div class="space-y-3">${groupDocs.length ? groupDocs.map(docCardHtml).join("") : `<p class="text-slate-400 text-xs italic">No threads yet.</p>`}</div>
+      <div class="space-y-3">${groupDocs.length ? groupDocs.map(docCardHtml).join("") : `<p class="text-slate-400 text-xs italic">${escapeHtml(t("index.no_threads"))}</p>`}</div>
     </div>`;
   list.innerHTML = [
     ...groupOrder.map(g => groupSectionHtml(g, byGroup.get(g).docs)),
-    ungrouped.length ? groupSectionHtml("No group", ungrouped) : "",
+    ungrouped.length ? groupSectionHtml(t("index.no_group"), ungrouped, true) : "",
   ].join("");
   list.querySelectorAll(".add-thread-in-group").forEach(btn => {
     btn.addEventListener("click", async () => {
       const group = btn.dataset.group;
-      const title = prompt(`New thread title in "${group}":`);
+      const title = prompt(t("index.thread_prompt", { group }));
       if (!title || !title.trim()) return;
-      await createDoc(title.trim(), group === "No group" ? undefined : group);
+      await createDoc(title.trim(), btn.hasAttribute("data-ungrouped") ? undefined : group);
     });
   });
   list.querySelectorAll(".thread-link").forEach(link => {
@@ -296,7 +440,7 @@ async function load() {
   });
   list.querySelectorAll(".clear-listener").forEach(btn => {
     btn.addEventListener("click", async () => {
-      await fetch("/api/listeners/clear", {
+      await fetch(PATH_PREFIX + "/api/listeners/clear", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ doc: btn.dataset.doc, agent_id: btn.dataset.agent }),
@@ -306,7 +450,7 @@ async function load() {
   });
   list.querySelectorAll(".archive-doc").forEach(btn => {
     btn.addEventListener("click", async () => {
-      await fetch("/api/docs/archive", {
+      await fetch(PATH_PREFIX + "/api/docs/archive", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ doc: btn.dataset.doc, archived: true }),
@@ -317,7 +461,7 @@ async function load() {
   highlightSelected();
 }
 load();
-setInterval(load, 3000);
+setInterval(load, UI_CONFIG.list_poll_ms);
 
 // Pre-select the thread named in ?doc= on first load.
 if (currentSlug) selectDoc(currentSlug, { pushState: false });
@@ -326,14 +470,18 @@ document.getElementById("new-doc-form").addEventListener("submit", async (e) => 
   e.preventDefault();
   const errorEl = document.getElementById("new-doc-error");
   errorEl.classList.add("hidden");
+  noticeEl.classList.add("hidden");
   const title = document.getElementById("new-doc-title").value;
   const group = document.getElementById("new-doc-group").value.trim();
   const { ok, data } = await createDoc(title, group || undefined);
   if (!ok) {
-    errorEl.textContent = data.error || "Failed to create thread.";
+    errorEl.textContent = data.error || t("index.create_failed");
     errorEl.classList.remove("hidden");
   }
 });
+</script>
+<script>
+loadSharedScripts(["/_template/page-messages.js", "/_template/escape-html.js", "/_template/sensitive-memory-store-name.js"]).then(runPageMainScript);
 </script>
 </body>
 </html>

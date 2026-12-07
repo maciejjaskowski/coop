@@ -28,6 +28,7 @@ import os
 import sys
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -40,9 +41,11 @@ from interactive_docs.app import app  # noqa: E402
 from bridges.base import Bridge, BridgeCrashed, BridgeReply  # noqa: E402
 from bridges.daemon import PiBridgeDaemon  # noqa: E402
 from bridges.hub_client import HubClient  # noqa: E402
+from bridges.pi_rpc import PiRpcBridge  # noqa: E402
 
 AGENT_ID = "pi-rpc-bridge"
 TEST_POLL_INTERVAL_SECONDS = 0.02
+LOADED_MACHINE_WAIT_SECONDS = 10.0
 
 
 def _wait_until(condition, timeout=2.0, interval=0.01):
@@ -63,6 +66,22 @@ def _wait_until(condition, timeout=2.0, interval=0.01):
     assert condition(), f"condition not met within {timeout}s"
 
 
+PI_POSTING_REPLY_WITHOUT_FAIL_FLAG = """\
+import sys, json
+def emit(record):
+    sys.stdout.write(json.dumps(record) + "\\n")
+for line in sys.stdin:
+    req = json.loads(line)
+    emit({"id": req["id"], "type": "response", "command": "prompt", "success": True, "data": {"disposition": "started"}})
+    command = "curl -s -X POST http://127.0.0.1:8123/api/reply -d '{}'"
+    emit({"type": "tool_execution_start", "toolCallId": "c1", "toolName": "bash", "args": {"command": command}})
+    emit({"type": "tool_execution_end", "toolCallId": "c1", "toolName": "bash", "isError": False})
+    emit({"type": "message_update", "assistantMessageEvent": {"type": "text_delta", "delta": "closing text"}})
+    emit({"type": "agent_settled", "aborted": False})
+    sys.stdout.flush()
+"""
+
+
 class FakeBridge(Bridge):
     """A controllable stand-in for PiRpcBridge -- this suite is about the
     daemon's own landing/feeding/reply/pause orchestration, not pi's real
@@ -75,14 +94,25 @@ class FakeBridge(Bridge):
         # doc -> thinking text to return on that doc's next send(), consumed
         # once (same one-shot shape as crash_next).
         self.thinking_next: dict[str, str] = {}
+        self.own_reply_next: dict[str, str] = {}
+        self.comment_ids_sent: list[str] = []
 
-    def send(self, doc, text, section_id):
+    def send(self, doc, text, section_id, comment_id, post_thinking=None):
         if doc in self.crash_next:
             self.crash_next.discard(doc)
             self._paused.add(doc)
             raise BridgeCrashed("boom")
         self.sent.append((doc, text, section_id))
+        self.comment_ids_sent.append(comment_id)
         thinking = self.thinking_next.pop(doc, "")
+        own_reply_text = self.own_reply_next.pop(doc, None)
+        if own_reply_text is not None:
+            if thinking and post_thinking is not None:
+                post_thinking(thinking)
+                thinking = ""
+            hub_reply = {"doc": doc, "section_id": section_id, "text": own_reply_text, "agent_id": "pi", "comment_id": comment_id}
+            _HUB_FOR_FAKE_PI.post("/api/reply", json=hub_reply).raise_for_status()
+            return BridgeReply(thinking=thinking, text="I posted a reply.", posted_own_reply=True)
         return BridgeReply(thinking=thinking, text=f"reply:{text}")
 
     def restart(self, doc):
@@ -98,9 +128,14 @@ def data_dir(tmp_path, monkeypatch):
     return tmp_path
 
 
+_HUB_FOR_FAKE_PI: TestClient
+
+
 @pytest.fixture
 def client(data_dir):
-    return TestClient(app)
+    global _HUB_FOR_FAKE_PI
+    _HUB_FOR_FAKE_PI = TestClient(app)
+    return _HUB_FOR_FAKE_PI
 
 
 @pytest.fixture
@@ -183,6 +218,24 @@ def test_thinking_reply_is_posted_before_the_final_reply(client, doc, make_daemo
     assert kinds_and_texts == [("thinking", "pondering..."), (None, "reply:hello pi")]
 
 
+def test_adr_0047_unhanded_thinking_is_posted_before_final_reply(client, doc, make_daemon):
+    class NonHandingBridge(FakeBridge):
+        def send(self, doc, text, section_id, comment_id, post_thinking=None):
+            return BridgeReply(thinking="late thinking", text="the answer")
+
+    daemon = make_daemon(HubClient(client), NonHandingBridge())
+    daemon.watch_doc(doc)
+
+    _post_comment(client, doc, "general", "hello")
+
+    _wait_until(lambda: len(_section(client, doc, "general")["replies"]) == 2)
+    replies = _section(client, doc, "general")["replies"]
+    assert [(r.get("kind"), r["text"]) for r in replies] == [
+        ("thinking", "late thinking"),
+        (None, "the answer"),
+    ]
+
+
 def test_no_extra_reply_posted_when_there_is_no_thinking_content(client, doc, make_daemon):
     # Today's single-reply behavior, preserved exactly: no thinking text
     # means no "thinking" reply is posted at all, not even an empty one.
@@ -200,6 +253,127 @@ def test_no_extra_reply_posted_when_there_is_no_thinking_content(client, doc, ma
     replies = _section(client, doc, "general")["replies"]
     assert len(replies) == 1
     assert replies[0].get("kind") is None
+
+
+NEW_SECTION_DOC_SECTION_ID = "__doc__"
+
+
+def _post_new_node_comment(client, doc, section_id, text, **title_field):
+    resp = client.post(
+        "/api/comment",
+        json={"doc": doc, "section_id": section_id, "text": text, **title_field},
+    )
+    assert resp.status_code == 200
+
+
+def test_new_section_comment_creates_the_section_then_lands_and_replies_in_it(
+    client, doc, make_daemon
+):
+    bridge = FakeBridge()
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_new_node_comment(
+        client, doc, NEW_SECTION_DOC_SECTION_ID, "first words", new_section_title="Fresh Section"
+    )
+
+    _wait_until(
+        lambda: any(
+            r["text"] == "reply:first words"
+            for r in _section(client, doc, "fresh-section")["replies"]
+        )
+    )
+    assert bridge.sent == [(doc, "first words", "fresh-section")]
+    created = _section(client, doc, "fresh-section")
+    assert created["title"] == "Fresh Section"
+    assert any(c["text"] == "first words" for c in created["comments"])
+
+
+def test_new_item_comment_creates_the_item_under_its_parent_then_replies_in_it(
+    client, doc, make_daemon
+):
+    bridge = FakeBridge()
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_new_node_comment(
+        client, doc, "general", "nested words", new_item_title="Nested Thread"
+    )
+
+    _wait_until(lambda: bridge.sent == [(doc, "nested words", "nested-thread")])
+    parent = _section(client, doc, "general")
+    assert [item["id"] for item in parent["items"]] == ["nested-thread"]
+    _wait_until(
+        lambda: any(
+            r["text"] == "reply:nested words"
+            for r in _section(client, doc, "general")["items"][0]["replies"]
+        )
+    )
+
+
+def test_failed_section_creation_lands_the_comment_in_general_and_reports_why(
+    client, doc, make_daemon
+):
+    bridge = FakeBridge()
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_new_node_comment(
+        client, doc, NEW_SECTION_DOC_SECTION_ID, "no slug", new_section_title="!!!"
+    )
+    _post_comment(client, doc, "general", "still alive")
+
+    _wait_until(lambda: bridge.sent == [(doc, "still alive", "general")])
+    general = _section(client, doc, "general")
+    assert any(c["text"] == "no slug" for c in general["comments"])
+    failure_replies = [r["text"] for r in general["replies"] if "not created" in r["text"]]
+    assert len(failure_replies) == 1
+    assert "!!!" in failure_replies[0]
+    assert "empty slug" in failure_replies[0]
+
+
+def test_failed_item_creation_lands_the_comment_in_general_and_reports_why(
+    client, doc, make_daemon
+):
+    bridge = FakeBridge()
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_new_node_comment(client, doc, "general", "no slug item", new_item_title="!!!")
+    _post_comment(client, doc, "general", "still alive")
+
+    _wait_until(lambda: bridge.sent == [(doc, "still alive", "general")])
+    general = _section(client, doc, "general")
+    assert any(c["text"] == "no slug item" for c in general["comments"])
+    failure_replies = [r["text"] for r in general["replies"] if "not created" in r["text"]]
+    assert len(failure_replies) == 1
+    assert "!!!" in failure_replies[0]
+    assert "empty slug" in failure_replies[0]
+
+
+class _FailureReportRefusingHubClient(HubClient):
+    def reply(self, doc, section_id, text, *args, **kwargs):
+        if "not created" in text:
+            raise RuntimeError("reply refused")
+        return super().reply(doc, section_id, text, *args, **kwargs)
+
+
+def test_failed_reply_reporting_a_failed_creation_keeps_the_worker_running(
+    client, doc, make_daemon
+):
+    bridge = FakeBridge()
+    daemon = make_daemon(_FailureReportRefusingHubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_new_node_comment(
+        client, doc, NEW_SECTION_DOC_SECTION_ID, "no slug", new_section_title="!!!"
+    )
+    _post_comment(client, doc, "general", "still alive")
+
+    _wait_until(lambda: bridge.sent == [(doc, "still alive", "general")])
+    general = _section(client, doc, "general")
+    assert any(c["text"] == "no slug" for c in general["comments"])
+    assert not any("not created" in r["text"] for r in general["replies"])
 
 
 def test_crash_lands_the_comment_but_pauses_and_flags_the_doc(client, doc, make_daemon):
@@ -363,7 +537,7 @@ def test_group_watch_picks_up_docs_added_after_watch_starts(client, data_dir, ma
 
 def _seed_group(client, group):
     # /api/listen-group preserves the raw name as given (groups.py's
-    # _group_dir uses storage._safe_name, not storage._slugify, for that one
+    # _group_dir uses storage.safe_name, not storage.slugify, for that one
     # route), unlike POST /api/docs and POST /api/groups which both slugify
     # their `group` field first. Seeding through it here lets a test pass an
     # already-slug-shaped name straight through, to exercise the marker
@@ -560,22 +734,24 @@ def test_persisted_cursor_falls_back_to_full_catch_up_when_unknown(client, doc, 
         daemon.stop_all()
 
 
-class _SlowForOneDocBridge(Bridge):
-    """Replies instantly for every doc except `slow_doc`, where `send()`
-    sleeps for `delay` seconds first -- this is what actually blocked every
-    other doc in production (one real `pi` reply took ~10 minutes) before
-    each doc got its own worker thread."""
+BLOCKED_SEND_START_TIMEOUT_SECONDS = 10.0
+BLOCKED_SEND_MAX_HOLD_SECONDS = 10.0
+FAST_DOC_REPLY_TIMEOUT_SECONDS = 10.0
 
-    def __init__(self, slow_doc: str, delay: float):
-        self._slow_doc = slow_doc
-        self._delay = delay
-        self.slow_send_returned = threading.Event()
+
+class _BlockedForOneDocBridge(Bridge):
+    def __init__(self, blocked_doc: str):
+        self._blocked_doc = blocked_doc
+        self.blocked_send_started = threading.Event()
+        self.release_blocked_send = threading.Event()
+        self.blocked_send_returned = threading.Event()
         self._paused: set[str] = set()
 
-    def send(self, doc, text, section_id):
-        if doc == self._slow_doc:
-            time.sleep(self._delay)
-            self.slow_send_returned.set()
+    def send(self, doc, text, section_id, comment_id, post_thinking=None):
+        if doc == self._blocked_doc:
+            self.blocked_send_started.set()
+            self.release_blocked_send.wait(timeout=BLOCKED_SEND_MAX_HOLD_SECONDS)
+            self.blocked_send_returned.set()
         return BridgeReply(thinking="", text=f"reply:{text}")
 
     def restart(self, doc):
@@ -585,31 +761,505 @@ class _SlowForOneDocBridge(Bridge):
         return doc in self._paused
 
 
-def test_a_slow_docs_pi_reply_does_not_block_another_docs_reply(client, data_dir, make_daemon):
-    # The actual production incident this proves can't happen again: one
-    # doc's pi reply taking a long time (here, 0.3s standing in for the
-    # ~10-minute real case) must not delay another, unrelated doc's own
-    # reply -- each doc now has its own worker thread instead of sharing one
-    # inline poll loop.
-    resp_slow = client.post("/api/docs", json={"title": "Slow Doc"})
-    doc_slow = resp_slow.json()["slug"]
-    resp_fast = client.post("/api/docs", json={"title": "Fast Doc"})
-    doc_fast = resp_fast.json()["slug"]
+def test_adr_0044_a_blocked_docs_pi_reply_does_not_block_another_docs_reply(client, data_dir, make_daemon):
+    doc_blocked = client.post("/api/docs", json={"title": "Blocked Doc"}).json()["slug"]
+    doc_fast = client.post("/api/docs", json={"title": "Fast Doc"}).json()["slug"]
 
-    bridge = _SlowForOneDocBridge(slow_doc=doc_slow, delay=0.3)
+    bridge = _BlockedForOneDocBridge(blocked_doc=doc_blocked)
     daemon = make_daemon(HubClient(client), bridge)
-    daemon.watch_doc(doc_slow)
+    daemon.watch_doc(doc_blocked)
     daemon.watch_doc(doc_fast)
 
-    _post_comment(client, doc_slow, "general", "slow one")
-    _post_comment(client, doc_fast, "general", "fast one")
+    _post_comment(client, doc_blocked, "general", "blocked one")
 
     def _fast_doc_replied():
         general = _section(client, doc_fast, "general")
         return any(r["text"] == "reply:fast one" for r in general["replies"])
 
-    _wait_until(_fast_doc_replied, timeout=bridge._delay * 0.8)
-    # The fast doc's reply landed while the slow doc's send() call was still
-    # sleeping -- proof the two docs' worker threads ran concurrently
-    # instead of the fast doc waiting behind the slow one in a shared loop.
-    assert not bridge.slow_send_returned.is_set()
+    try:
+        assert bridge.blocked_send_started.wait(timeout=BLOCKED_SEND_START_TIMEOUT_SECONDS), (
+            "the blocked doc's send never started"
+        )
+        _post_comment(client, doc_fast, "general", "fast one")
+        _wait_until(_fast_doc_replied, timeout=FAST_DOC_REPLY_TIMEOUT_SECONDS)
+        assert not bridge.blocked_send_returned.is_set()
+    finally:
+        bridge.release_blocked_send.set()
+
+
+class _FakeClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def _last_seen(client, doc):
+    return client.get("/api/state", params={"doc": doc}).json()["listeners"][0]["last_seen"]
+
+
+def test_heartbeats_are_sent_per_watched_doc_at_the_configured_interval(client, doc, monkeypatch):
+    fake_now = [datetime(2026, 1, 1, tzinfo=timezone.utc)]
+    monkeypatch.setattr(storage, "utc_now", lambda: fake_now[0])
+    clock = _FakeClock()
+    daemon = PiBridgeDaemon(
+        HubClient(client),
+        FakeBridge(),
+        agent_id=AGENT_ID,
+        poll_interval_seconds=60,
+        heartbeat_interval_seconds=30,
+        clock=clock,
+    )
+    try:
+        daemon.watch_doc(doc)
+        daemon.poll_once()
+        first = _last_seen(client, doc)
+
+        fake_now[0] += timedelta(seconds=10)
+        clock.now = 10
+        daemon.poll_once()
+        assert _last_seen(client, doc) == first
+
+        fake_now[0] += timedelta(seconds=25)
+        clock.now = 35
+        daemon.poll_once()
+        assert _last_seen(client, doc) == fake_now[0].isoformat(timespec="seconds")
+    finally:
+        daemon.stop_all()
+
+
+def test_heartbeat_failure_does_not_break_the_poll_cycle(client, doc):
+    class _FailingHub(HubClient):
+        def heartbeat(self, doc, agent_id):
+            raise RuntimeError("hub down")
+
+    daemon = PiBridgeDaemon(_FailingHub(client), FakeBridge(), agent_id=AGENT_ID, poll_interval_seconds=60)
+    try:
+        daemon.watch_doc(doc)
+        daemon.poll_once()
+    finally:
+        daemon.stop_all()
+
+
+def test_agent_state_reaches_working_then_answered_with_the_real_bridge_flow(client, doc, make_daemon):
+    states_seen_by_bridge: list[str | None] = []
+
+    class _StateProbingBridge(FakeBridge):
+        def send(self, doc, text, section_id, comment_id, post_thinking=None):
+            comment = _section(client, doc, section_id)["comments"][-1]
+            states_seen_by_bridge.append(comment.get("agent_state"))
+            return super().send(doc, text, section_id, comment_id)
+
+    class _RecordingHub(HubClient):
+        def __init__(self, http):
+            super().__init__(http)
+            self.replies: list[dict[str, str | None]] = []
+
+        def reply(self, doc, section_id, text, agent_id, kind=None, comment_id=None, comment_state=None):
+            self.replies.append({"text": text, "comment_id": comment_id, "comment_state": comment_state})
+            super().reply(doc, section_id, text, agent_id, kind, comment_id, comment_state)
+
+    hub = _RecordingHub(client)
+    daemon = make_daemon(hub, _StateProbingBridge())
+    daemon.watch_doc(doc)
+    _post_comment(client, doc, "general", "hello")
+
+    _wait_until(lambda: _section(client, doc, "general")["comments"][-1].get("agent_state") == "answered")
+
+    comment_id = _section(client, doc, "general")["comments"][-1]["id"]
+    assert states_seen_by_bridge == ["working"]
+    assert hub.replies == [
+        {"text": "", "comment_id": comment_id, "comment_state": "working"},
+        {"text": "reply:hello", "comment_id": comment_id, "comment_state": None},
+    ]
+
+
+def test_the_bridge_is_given_the_comment_id_of_the_comment_it_answers(client, doc, make_daemon):
+    bridge = FakeBridge()
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_comment(client, doc, "general", "question")
+
+    _wait_until(lambda: _section(client, doc, "general")["comments"][-1].get("agent_state") == "answered")
+    assert bridge.comment_ids_sent == [_section(client, doc, "general")["comments"][-1]["id"]]
+
+
+def test_a_turn_where_pi_replied_itself_gives_one_answer_with_its_thinking_and_answered_state(client, doc, make_daemon):
+    bridge = FakeBridge()
+    bridge.thinking_next[doc] = "pondering..."
+    bridge.own_reply_next[doc] = "the real answer"
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_comment(client, doc, "general", "question")
+
+    _wait_until(lambda: len(_section(client, doc, "general")["replies"]) == 2)
+    section = _section(client, doc, "general")
+    assert section["comments"][-1].get("agent_state") == "answered"
+    assert [(r.get("kind"), r["text"]) for r in section["replies"]] == [
+        ("thinking", "pondering..."),
+        (None, "the real answer"),
+    ]
+
+
+def test_a_turn_where_pi_replied_itself_without_thinking_gives_one_answer_block(client, doc, make_daemon):
+    bridge = FakeBridge()
+    bridge.own_reply_next[doc] = "the real answer"
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_comment(client, doc, "general", "question")
+
+    _wait_until(lambda: _section(client, doc, "general")["comments"][-1].get("agent_state") == "answered")
+    replies = _section(client, doc, "general")["replies"]
+    assert [(r.get("kind"), r["text"]) for r in replies] == [(None, "the real answer")]
+
+
+def test_a_turn_where_pis_own_reply_post_was_not_counted_gives_one_answer_from_the_bridge(
+    client, doc, make_daemon, tmp_path
+):
+    script = tmp_path / "pi_without_fail_flag.py"
+    script.write_text(PI_POSTING_REPLY_WITHOUT_FAIL_FLAG)
+    bridge = PiRpcBridge(pi_command=sys.executable, extra_args=(str(script),))
+    daemon = make_daemon(HubClient(client), bridge)
+    daemon.watch_doc(doc)
+
+    _post_comment(client, doc, "general", "question")
+
+    _wait_until(lambda: _section(client, doc, "general")["comments"][-1].get("agent_state") == "answered")
+    replies = _section(client, doc, "general")["replies"]
+    assert [(r.get("kind"), r["text"]) for r in replies] == [(None, "closing text")]
+
+
+def _put_instructions(client, doc, variants):
+    resp = client.put("/api/agent-instructions", json={"doc": doc, "variants": variants})
+    assert resp.status_code == 200
+
+
+def _wait_for_sent(bridge, count):
+    _wait_until(lambda: len(bridge.sent) >= count)
+
+
+def test_0056_active_instructions_are_given_with_the_first_comment_only_once(client, doc, make_daemon):
+    _put_instructions(client, doc, [{"name": "terse", "text": "Be terse.", "active": True, "hooks": {"on_stop": "Summarise."}}])
+    bridge = FakeBridge()
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+
+    _post_comment(client, doc, "general", "one")
+    _wait_for_sent(bridge, 1)
+    _post_comment(client, doc, "general", "two")
+    _wait_for_sent(bridge, 2)
+
+    first, second = bridge.sent[0][1], bridge.sent[1][1]
+    assert "Be terse." in first
+    assert '<hook event="on_stop">Summarise.</hook>' in first
+    assert first.endswith("one")
+    assert second == "two"
+
+
+def test_0056_changed_instructions_are_given_again_with_the_next_comment(client, doc, make_daemon):
+    _put_instructions(client, doc, [{"name": "a", "text": "Rule A.", "active": True}])
+    bridge = FakeBridge()
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+    _post_comment(client, doc, "general", "one")
+    _wait_for_sent(bridge, 1)
+
+    _put_instructions(client, doc, [{"name": "a", "text": "Rule B.", "active": True}])
+    _post_comment(client, doc, "general", "two")
+    _wait_for_sent(bridge, 2)
+
+    assert "Rule B." in bridge.sent[1][1]
+
+
+def test_0056_removed_instructions_are_announced_once(client, doc, make_daemon):
+    _put_instructions(client, doc, [{"name": "a", "text": "Rule A.", "active": True}])
+    bridge = FakeBridge()
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+    _post_comment(client, doc, "general", "one")
+    _wait_for_sent(bridge, 1)
+
+    _put_instructions(client, doc, [])
+    _post_comment(client, doc, "general", "two")
+    _wait_for_sent(bridge, 2)
+
+    assert "removed" in bridge.sent[1][1]
+
+
+def test_0056_slash_command_is_verbatim_and_the_block_waits_for_the_next_comment(client, doc, make_daemon):
+    _put_instructions(client, doc, [{"name": "a", "text": "Rule A.", "active": True}])
+    bridge = FakeBridge()
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+
+    _post_comment(client, doc, "general", "/clear")
+    _wait_for_sent(bridge, 1)
+    _post_comment(client, doc, "general", "next")
+    _wait_for_sent(bridge, 2)
+
+    assert bridge.sent[0][1] == "/clear"
+    assert "Rule A." in bridge.sent[1][1]
+    assert bridge.sent[1][1].endswith("next")
+
+
+def test_0056_block_goes_again_after_a_crashed_send_and_restart(client, doc, make_daemon):
+    _put_instructions(client, doc, [{"name": "a", "text": "Rule A.", "active": True}])
+    bridge = FakeBridge()
+    bridge.crash_next.add(doc)
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+
+    _post_comment(client, doc, "general", "one")
+    _wait_until(lambda: doc in bridge._paused)
+    _post_comment(client, doc, "general", "please restart")
+    _wait_until(lambda: doc not in bridge._paused)
+    _post_comment(client, doc, "general", "two")
+    _wait_for_sent(bridge, 1)
+
+    assert "Rule A." in bridge.sent[0][1]
+    assert bridge.sent[0][1].endswith("two")
+
+
+def test_0056_comment_without_instructions_is_fed_verbatim(client, doc, make_daemon):
+    bridge = FakeBridge()
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+    _post_comment(client, doc, "general", "plain")
+    _wait_for_sent(bridge, 1)
+    assert bridge.sent[0][1] == "plain"
+
+
+OTHER_AGENT_ID = "someone-else"
+HAND_OVER_NOTE = "Updated note for the fresh agent."
+
+
+class _NoteBridge(FakeBridge):
+    def __init__(self, note, posted_own_reply=False):
+        super().__init__()
+        self._note = note
+        self._posted_own_reply = posted_own_reply
+
+    def send(self, doc, text, section_id, comment_id, post_thinking=None):
+        super().send(doc, text, section_id, comment_id, post_thinking)
+        return BridgeReply(thinking="", text=self._note, posted_own_reply=self._posted_own_reply)
+
+
+def _start_hand_over(client, doc, agent_id=AGENT_ID):
+    response = client.post("/api/hand-over", json={"doc": doc, "agent_id": agent_id})
+    assert response.status_code == 200
+    return response.json()["id"]
+
+
+def _state(client, doc):
+    return client.get("/api/state", params={"doc": doc}).json()
+
+
+def _general_reply_texts(client, doc):
+    return [reply["text"] for reply in _section(client, doc, "general").get("replies", [])]
+
+
+def test_0056_hand_over_request_is_answered_with_a_proposed_shared_note(client, doc, make_daemon):
+    bridge = _NoteBridge(HAND_OVER_NOTE)
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+
+    hand_over_id = _start_hand_over(client, doc)
+
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+    assert _state(client, doc)["pending_shared_note_proposal"]["text"] == HAND_OVER_NOTE
+    assert bridge.comment_ids_sent == [hand_over_id]
+    assert hand_over_id in bridge.sent[0][1]
+
+
+def test_0056_open_hand_over_reads_the_narrow_route_not_the_whole_state(client, doc):
+    requested_paths = []
+    real_get = client.get
+
+    def recording_get(path, **kwargs):
+        requested_paths.append(path)
+        return real_get(path, **kwargs)
+
+    client.get = recording_get
+    client.post("/api/listen", json={"doc": doc, "agent_id": AGENT_ID})
+    hand_over_id = _start_hand_over(client, doc)
+
+    current = HubClient(client).open_hand_over(doc)
+
+    assert current is not None
+    assert current["id"] == hand_over_id
+    assert requested_paths == ["/api/hand-over"]
+
+
+def test_0056_hand_over_turn_carries_the_owner_agent_instructions(client, doc, make_daemon):
+    _put_instructions(client, doc, [{"name": "a", "text": "Rule A.", "active": True}])
+    bridge = _NoteBridge(HAND_OVER_NOTE)
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+
+    hand_over_id = _start_hand_over(client, doc)
+
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+    sent = bridge.sent[0][1]
+    assert "<agent_instructions>" in sent
+    assert "Rule A." in sent
+    assert sent.index("Rule A.") < sent.index(hand_over_id)
+
+
+def test_0056_hand_over_turn_without_owner_instructions_adds_no_block(client, doc, make_daemon):
+    bridge = _NoteBridge(HAND_OVER_NOTE)
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+
+    hand_over_id = _start_hand_over(client, doc)
+
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+    assert "<agent_instructions>" not in bridge.sent[0][1]
+    assert hand_over_id in bridge.sent[0][1]
+
+
+def test_0056_instructions_changed_after_the_hand_over_turn_reach_the_next_comment(client, doc, make_daemon):
+    _put_instructions(client, doc, [{"name": "a", "text": "Rule A.", "active": True}])
+    bridge = _NoteBridge(HAND_OVER_NOTE)
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+    _start_hand_over(client, doc)
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+
+    _put_instructions(client, doc, [{"name": "b", "text": "Rule B.", "active": True}])
+    _post_comment(client, doc, "general", "next")
+    _wait_for_sent(bridge, 2)
+
+    assert "Rule B." in bridge.sent[1][1]
+    assert bridge.sent[1][1].endswith("next")
+
+
+def test_0056_instructions_given_with_the_hand_over_turn_are_not_repeated_with_the_next_comment(client, doc, make_daemon):
+    _put_instructions(client, doc, [{"name": "a", "text": "Rule A.", "active": True}])
+    bridge = _NoteBridge(HAND_OVER_NOTE)
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+    _start_hand_over(client, doc)
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+
+    _post_comment(client, doc, "general", "next")
+    _wait_for_sent(bridge, 2)
+
+    assert bridge.sent[1][1] == "next"
+
+
+def test_0056_hand_over_request_for_another_agent_is_ignored_without_error(client, doc, make_daemon):
+    bridge = _NoteBridge(HAND_OVER_NOTE)
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+    client.post("/api/listen", json={"doc": doc, "agent_id": OTHER_AGENT_ID})
+
+    _start_hand_over(client, doc, OTHER_AGENT_ID)
+    _post_comment(client, doc, "general", "after")
+
+    _wait_for_sent(bridge, 1)
+    assert [sent[1] for sent in bridge.sent] == ["after"]
+    assert _state(client, doc)["hand_over"]["status"] == "pending"
+    assert "pending_shared_note_proposal" not in _state(client, doc)
+
+
+def test_0056_crashed_bridge_answers_the_hand_over_and_reports_the_failure(client, doc, make_daemon):
+    bridge = FakeBridge()
+    bridge.crash_next.add(doc)
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+
+    _start_hand_over(client, doc)
+
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+    assert "pending_shared_note_proposal" not in _state(client, doc)
+    assert any("could not produce a shared note" in text for text in _general_reply_texts(client, doc))
+
+
+def test_0056_empty_note_answers_the_hand_over_and_reports_the_failure(client, doc, make_daemon):
+    make_daemon(HubClient(client), _NoteBridge("  ")).watch_doc(doc)
+
+    _start_hand_over(client, doc)
+
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+    assert "pending_shared_note_proposal" not in _state(client, doc)
+    assert any("empty note" in text for text in _general_reply_texts(client, doc))
+
+
+def test_0056_paused_doc_answers_the_hand_over_without_feeding_the_bridge(client, doc, make_daemon):
+    bridge = FakeBridge()
+    bridge.crash_next.add(doc)
+    make_daemon(HubClient(client), bridge).watch_doc(doc)
+    _post_comment(client, doc, "general", "crash now")
+    _wait_until(lambda: doc in bridge._paused)
+
+    _start_hand_over(client, doc)
+
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+    assert bridge.sent == []
+    assert any("is paused" in text for text in _general_reply_texts(client, doc))
+
+
+def test_0056_refused_proposal_still_answers_the_hand_over(client, doc, make_daemon):
+    class _ProposalRefusingHubClient(HubClient):
+        def propose_shared_note(self, doc, text):
+            raise RuntimeError("hub refused")
+
+    make_daemon(_ProposalRefusingHubClient(client), _NoteBridge(HAND_OVER_NOTE)).watch_doc(doc)
+
+    _start_hand_over(client, doc)
+
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+    assert any("hub refused" in text for text in _general_reply_texts(client, doc))
+
+
+def test_0056_failed_hub_state_read_answers_the_hand_over_and_names_the_reason(client, doc, make_daemon):
+    class _StateReadFailingHubClient(HubClient):
+        def open_hand_over(self, doc):
+            raise RuntimeError("state unreachable")
+
+    bridge = _NoteBridge(HAND_OVER_NOTE)
+    make_daemon(_StateReadFailingHubClient(client), bridge).watch_doc(doc)
+
+    _start_hand_over(client, doc)
+
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done", timeout=LOADED_MACHINE_WAIT_SECONDS)
+    _wait_until(lambda: _general_reply_texts(client, doc) != [], timeout=LOADED_MACHINE_WAIT_SECONDS)
+    assert bridge.sent == []
+    assert "pending_shared_note_proposal" not in _state(client, doc)
+    replies = _general_reply_texts(client, doc)
+    assert any("(the bridge could not read the hub state to check the request)" in text for text in replies)
+    assert not any("state unreachable" in text for text in replies)
+
+
+def test_0056_replayed_done_hand_over_with_failing_state_read_posts_no_reply(client, doc, make_daemon):
+    class _StateReadFailingHubClient(HubClient):
+        def open_hand_over(self, doc):
+            raise RuntimeError("state unreachable")
+
+    client.post("/api/listen", json={"doc": doc, "agent_id": AGENT_ID})
+    hand_over_id = _start_hand_over(client, doc)
+    client.post("/api/hand-over/answer", json={"doc": doc, "hand_over_id": hand_over_id, "agent_id": AGENT_ID})
+    bridge = _NoteBridge(HAND_OVER_NOTE)
+    make_daemon(_StateReadFailingHubClient(client), bridge).watch_doc(doc)
+    _post_comment(client, doc, "general", "sentinel")
+    _wait_for_sent(bridge, 1)
+    _wait_until(lambda: _general_reply_texts(client, doc) != [])
+
+    assert not any("hub state" in text for text in _general_reply_texts(client, doc))
+
+
+def test_0056_own_reply_during_hand_over_is_a_failure_with_no_proposal(client, doc, make_daemon):
+    make_daemon(HubClient(client), _NoteBridge("Posted.", posted_own_reply=True)).watch_doc(doc)
+
+    _start_hand_over(client, doc)
+
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+    assert "pending_shared_note_proposal" not in _state(client, doc)
+    assert any("posted its own reply" in text for text in _general_reply_texts(client, doc))
+
+
+def test_0056_answered_hand_over_is_not_handled_again_after_a_cursor_replay(client, doc, make_daemon):
+    bridge = _NoteBridge(HAND_OVER_NOTE)
+    first = make_daemon(HubClient(client), bridge)
+    first.watch_doc(doc)
+    _start_hand_over(client, doc)
+    _wait_until(lambda: _state(client, doc)["hand_over"]["status"] == "done")
+    first.stop_all()
+
+    second = make_daemon(HubClient(client), bridge)
+    second.watch_doc(doc)
+    _post_comment(client, doc, "general", "after")
+
+    _wait_for_sent(bridge, 2)
+    assert [sent[1] for sent in bridge.sent][1:] == ["after"]

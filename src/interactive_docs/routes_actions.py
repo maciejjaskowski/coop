@@ -37,7 +37,7 @@ DEFAULT_ACTIONS = [
 def _read_actions_file(path: Path) -> list[dict[str, Any]]:
     # Shared by a doc's own actions.json and a group's -- missing file
     # (never created yet) is treated as an empty list, same tolerance
-    # storage._read_listeners gives listeners.json. A malformed entry is
+    # storage.read_listeners gives listeners.json. A malformed entry is
     # skipped rather than failing the whole merge.
     if not path.exists():
         return []
@@ -55,7 +55,7 @@ def _read_actions_file(path: Path) -> list[dict[str, Any]]:
 
 
 def _upsert_action(path: Path, action: dict[str, Any]) -> None:
-    # Caller already holds storage._write_lock. Upsert by id into the
+    # Caller already holds storage.write_lock. Upsert by id into the
     # actions.json at `path`, creating the file (and its parent dir) if this
     # is the first action ever written at that scope.
     actions = _read_actions_file(path)
@@ -73,13 +73,13 @@ def _merged_actions(doc: str) -> list[dict[str, Any]]:
     merged: dict[str, dict[str, Any]] = {}
     for action in DEFAULT_ACTIONS:
         merged[action["id"]] = {**action, "scope": "template"}
-    state = storage._load_doc_state(doc)
+    state = storage.load_doc_state(doc)
     group = state.group if state else None
     if bool(group):
-        for action in _read_actions_file(groups._group_actions_file(group)):
+        for action in _read_actions_file(groups.group_actions_file(group)):
             if action.get("id"):
                 merged[action["id"]] = {**action, "scope": "group"}
-    for action in _read_actions_file(storage._actions_file(doc)):
+    for action in _read_actions_file(storage.actions_file(doc)):
         if action.get("id"):
             merged[action["id"]] = {**action, "scope": "doc"}
     return list(merged.values())
@@ -88,10 +88,10 @@ def _merged_actions(doc: str) -> list[dict[str, Any]]:
 @router.get("/api/actions")
 def get_actions(doc: str = ""):
     try:
-        storage._doc_dir(doc)
+        storage.doc_dir(doc)
     except ValueError:
         return JSONResponse(status_code=400, content={"error": "bad doc slug"})
-    if not doc or not storage._state_file(doc).exists():
+    if not doc or not storage.state_file(doc).exists():
         return JSONResponse(status_code=404, content={"error": "unknown doc"})
     return _merged_actions(doc)
 
@@ -122,7 +122,7 @@ def set_action(body: SetActionRequest):
         if not isinstance(group, str) or not group.strip():
             return JSONResponse(status_code=400, content={"error": "scope 'group' needs a non-empty group"})
         try:
-            actions_file = groups._group_actions_file(group)
+            actions_file = groups.group_actions_file(group)
         except ValueError:
             return JSONResponse(status_code=400, content={"error": "bad group slug"})
     else:
@@ -130,10 +130,10 @@ def set_action(body: SetActionRequest):
         if not isinstance(doc, str) or not doc.strip():
             return JSONResponse(status_code=400, content={"error": "scope 'doc' needs a non-empty doc"})
         try:
-            actions_file = storage._actions_file(doc)
+            actions_file = storage.actions_file(doc)
         except ValueError:
             return JSONResponse(status_code=400, content={"error": "bad doc slug"})
-    with storage._write_lock:
+    with storage.write_lock:
         _upsert_action(actions_file, action)
     return {"ok": True, "action": action}
 
@@ -151,22 +151,22 @@ def promote_action(body: PromoteActionRequest):
         return JSONResponse(status_code=400, content={"error": "promote needs a non-empty id"})
     if not isinstance(doc, str) or not doc.strip():
         return JSONResponse(status_code=400, content={"error": "promote needs a non-empty doc"})
-    state = storage._load_doc_state(doc)
+    state = storage.load_doc_state(doc)
     if state is None:
         return JSONResponse(status_code=404, content={"error": "unknown doc"})
     group = state.group
     if group is None or not group:
         return JSONResponse(status_code=400, content={"error": "doc has no group to promote into"})
-    own_actions = _read_actions_file(storage._actions_file(doc))
+    own_actions = _read_actions_file(storage.actions_file(doc))
     match = next((a for a in own_actions if a.get("id") == action_id), None)
     if match is None:
         return JSONResponse(
             status_code=404, content={"error": "action id not found in this doc's own actions.json"}
         )
     try:
-        group_actions_file = groups._group_actions_file(group)
+        group_actions_file = groups.group_actions_file(group)
     except ValueError:
         return JSONResponse(status_code=400, content={"error": "bad group slug"})
-    with storage._write_lock:
+    with storage.write_lock:
         _upsert_action(group_actions_file, dict(match))
     return {"ok": True, "group": group, "action": match}

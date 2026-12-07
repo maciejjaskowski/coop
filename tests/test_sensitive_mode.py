@@ -10,7 +10,7 @@ from interactive_docs import storage
 
 TEMPLATE_SOURCE = (
     Path(__file__).resolve().parent.parent / "_template" / "doc.html"
-).read_text(encoding="utf-8")
+).read_text(encoding="utf-8").replace("{{OUTBOX_CONFIG}}", storage.OUTBOX.model_dump_json()).replace("{{DRAFTS_CONFIG}}", storage.DRAFTS.model_dump_json()).replace("{{UI_CONFIG}}", storage.UI.model_dump_json())
 
 
 # --- Cache-Control: no-store on API responses (default sensitive=True) ---

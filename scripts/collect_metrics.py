@@ -5,7 +5,7 @@ process -- run on a fixed interval by this machine's own cron daemon
 instead.
 
 Token counts (ADR 0032) come from whatever `interactive_docs.token_usage`
-`TokenUsageSource` is configured on `storage._token_usage_source()` --
+`TokenUsageSource` is configured on `storage.token_usage_source()` --
 transcript `usage` fields are no longer read directly here. Unconfigured
 means no `tokens` field is recorded, same as any other unavailable metric
 value.
@@ -246,13 +246,13 @@ def _latency_ms(write_dt, comment_dt):
 
 
 def _process_doc(slug: str, cursor: dict[str, Any]) -> None:
-    state = storage._load_doc_state(slug)
+    state = storage.load_doc_state(slug)
     if state is None:
         return
     if cursor.get("version") == state.version:
         return  # no-op: version hasn't advanced since the last run
 
-    comment_dt = _latest_comment_ts(str(storage._state_file(slug)))
+    comment_dt = _latest_comment_ts(str(storage.state_file(slug)))
     if comment_dt is None:
         cursor["version"] = state.version  # nothing to track yet, safe to advance
         return
@@ -263,7 +263,7 @@ def _process_doc(slug: str, cursor: dict[str, Any]) -> None:
     # module docstring's "Known accepted gaps" vs. ordinary polling lag.
     should_advance = True
 
-    for listener in storage._read_listeners(slug):
+    for listener in storage.read_listeners(slug):
         agent_id = sanitize_agent_id(listener.get("agent_id"))
         if agent_id is None:
             continue
@@ -303,7 +303,7 @@ def _process_doc(slug: str, cursor: dict[str, Any]) -> None:
                 "ack_latency_ms": _latency_ms(write_times[0], comment_dt),
                 "final_latency_ms": _latency_ms(write_times[-1], comment_dt),
             }
-            token_source = storage._token_usage_source()
+            token_source = storage.token_usage_source()
             if token_source is not None:
                 usage = token_source.usage_for_session(agent_id, comment_dt, write_times[-1])
                 if usage is not None:

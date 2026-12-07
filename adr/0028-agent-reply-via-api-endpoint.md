@@ -55,7 +55,7 @@ endpoints). It takes `{doc, section_id, text}`:
 - 404 `{"error": "unknown doc"}` if the doc's `state.json` doesn't load.
 - 404 `{"error": "unknown section_id"}` if no section, item, or tab anywhere
   in the doc has that id.
-- Otherwise, under `storage._write_lock`: append
+- Otherwise, under `storage.write_lock`: append
   `{id: uuid4().hex, text, ts: now}` to that node's `replies` list, bump the
   doc's `version` by 1, write `state.json` back. Returns
   `{"ok": True, "id": <generated id>}`.
@@ -78,7 +78,7 @@ longer needs it for reply text.
 `POST /api/reply` now optionally accepts two more keys in the same body:
 `implementation_status` (free text) and `awaiting_user_input` (`null`, or
 `{"active": bool, "note": str | null}`). When present, they're applied to the
-*same* target the reply/call addresses, in the *same* `storage._write_lock`
+*same* target the reply/call addresses, in the *same* `storage.write_lock`
 section and the *same* `version` bump as the reply — never a second write.
 
 Request shape: `{doc, section_id, text?, agent_id?, implementation_status?,

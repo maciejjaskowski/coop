@@ -50,7 +50,7 @@ A new route, `PUT /api/shared-note`, lives in `routes_comments.py` alongside
   an empty string (clearing the note) but the key itself, like `doc`, must
   be present — `None` is treated the same as `""`.
 - 404 `{"error": "unknown doc"}` if the doc's `state.json` doesn't load.
-- Otherwise, under `storage._write_lock`: set `state.shared_note =
+- Otherwise, under `storage.write_lock`: set `state.shared_note =
   SharedNote(text=text, updated_ts=now)`, bump the doc's top-level `version`
   by 1, write `state.json` back. Returns `{"ok": True}`.
 
@@ -97,10 +97,10 @@ one of them without duplicating it.
 Docs created before the extension above still have no `notatka-wspolna`
 section. Creating it through the existing agent-initiated `POST /api/section`
 (ADR 0030) does not work: that endpoint slugifies an arbitrary `title`
-through `storage._slugify`, and `storage._slugify("Notatka wspólna")` does
+through `storage.slugify`, and `storage.slugify("Notatka wspólna")` does
 not produce the exact reserved id `notatka-wspolna` the frontend's
 `sectionHtml()` keys off (Polish diacritics are stripped rather than
-transliterated — a separate, pre-existing `_slugify` limitation, not
+transliterated — a separate, pre-existing `slugify` limitation, not
 something this ADR fixes). `/api/section` is also documented as
 agent-initiated only, not a browser-facing creation path.
 
@@ -111,14 +111,14 @@ existing older docs can still be brought up to date with it:
 - 400 `{"error": "shared-note/section needs doc"}` if `doc` is missing.
 - 404 `{"error": "unknown doc"}` if the doc's `state.json` doesn't load.
 - If a section with id `notatka-wspolna` already exists anywhere in the doc
-  (found via `storage._find_target`, same recursive lookup `/api/reply`
+  (found via `storage.find_target`, same recursive lookup `/api/reply`
   uses), return `{"ok": True}` without writing anything — **idempotent**,
   safe to call on every page load.
 - Otherwise append `{id: "notatka-wspolna", title: "Notatka wspólna", html:
   ""}` to the doc's top-level `sections`, bump `version` by 1, write
   `state.json`. Returns `{"ok": True}`.
 
-No `agent_id` parameter and no call to `storage._record_api_reply_metric` —
+No `agent_id` parameter and no call to `storage.record_agent_write_metric` —
 unlike `/api/section`, this isn't an agent-authored write, it's the browser
 ensuring its own anchor point exists, the same family as `/api/notes` and
 `/api/awaiting/clear`.

@@ -1,0 +1,132 @@
+{
+ "live": {
+  "scrollW": 768,
+  "W": 768,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "na żywo — v1",
+  "banner": "Wysyłanie nie powiodło się.",
+  "tasks": "Zadania1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\n    \n      \n        Nowe\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ gotowe\n    \n    \n      \n        W toku\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ gotowe\n    \n    \n      \n        Do przeglądu\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ gotowe\n    \n    \n      \n        Gotowe\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "switched": {
+  "scrollW": 768,
+  "W": 768,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "live — v1",
+  "banner": "Sending failed.",
+  "tasks": "Tasks1 new · 1 in progress · 1 review · 1 done\n    \n      \n        New\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ done\n    \n    \n      \n        In progress\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ done\n    \n    \n      \n        Review\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ done\n    \n    \n      \n        Done\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "back": {
+  "scrollW": 768,
+  "W": 768,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "na żywo — v1",
+  "banner": "Wysyłanie nie powiodło się.",
+  "tasks": "Zadania1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\n    \n      \n        Nowe\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ gotowe\n    \n    \n      \n        W toku\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ gotowe\n    \n    \n      \n        Do przeglądu\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ gotowe\n    \n    \n      \n        Gotowe\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "focus": [
+  "INPUT",
+  "thread-search-input",
+  "auto",
+  "1px",
+  "none"
+ ],
+ "off": {
+  "scrollW": 768,
+  "W": 768,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "brak połączenia — ponawiam…",
+  "banner": "Nie można połączyć się z hubem. 1 wiadomość nie została jeszcze wysłana; zapisana w tej przeglądarce, ponawiam automatycznie.",
+  "tasks": "Zadania1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\n    \n      \n        Nowe\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ gotowe\n    \n    \n      \n        W toku\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ gotowe\n    \n    \n      \n        Do przeglądu\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ gotowe\n    \n    \n      \n        Gotowe\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "plural": {
+  "1": [
+   "1 wiadomość nie została jeszcze wysłana; zapisana w tej przeglądarce, ponawiam automatycznie.",
+   "1 wiadomość nie została jeszcze wysłana; jest tylko w tej karcie i nie została zapisana. Zniknie po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby ją zachować. Ponawiam automatycznie."
+  ],
+  "2": [
+   "2 wiadomości nie zostały jeszcze wysłane; zapisane w tej przeglądarce, ponawiam automatycznie.",
+   "2 wiadomości nie zostały jeszcze wysłane; są tylko w tej karcie i nie zostały zapisane. Znikną po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby je zachować. Ponawiam automatycznie."
+  ],
+  "5": [
+   "5 wiadomości nie zostały jeszcze wysłane; zapisane w tej przeglądarce, ponawiam automatycznie.",
+   "5 wiadomości nie zostały jeszcze wysłane; są tylko w tej karcie i nie zostały zapisane. Znikną po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby je zachować. Ponawiam automatycznie."
+  ],
+  "12": [
+   "12 wiadomości nie zostały jeszcze wysłane; zapisane w tej przeglądarce, ponawiam automatycznie.",
+   "12 wiadomości nie zostały jeszcze wysłane; są tylko w tej karcie i nie zostały zapisane. Znikną po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby je zachować. Ponawiam automatycznie."
+  ],
+  "22": [
+   "22 wiadomości nie zostały jeszcze wysłane; zapisane w tej przeglądarce, ponawiam automatycznie.",
+   "22 wiadomości nie zostały jeszcze wysłane; są tylko w tej karcie i nie zostały zapisane. Znikną po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby je zachować. Ponawiam automatycznie."
+  ],
+  "25": [
+   "25 wiadomości nie zostały jeszcze wysłane; zapisane w tej przeglądarce, ponawiam automatycznie.",
+   "25 wiadomości nie zostały jeszcze wysłane; są tylko w tej karcie i nie zostały zapisane. Znikną po przeładowaniu lub zamknięciu strony. Użyj kopiowania tekstu, aby je zachować. Ponawiam automatycznie."
+  ]
+ },
+ "off_switched": {
+  "scrollW": 768,
+  "W": 768,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "disconnected — retrying…",
+  "banner": "Cannot reach the hub. 1 message is not sent yet; saved in this browser, retrying automatically.",
+  "tasks": "Tasks1 new · 1 in progress · 1 review · 1 done\n    \n      \n        New\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ done\n    \n    \n      \n        In progress\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ done\n    \n    \n      \n        Review\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ done\n    \n    \n      \n        Done\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Attach image",
+   "Attach image",
+   "Attach image",
+   "Attach image"
+  ]
+ },
+ "off_back": {
+  "scrollW": 768,
+  "W": 768,
+  "keys": [],
+  "undef": false,
+  "bad": [],
+  "status": "brak połączenia — ponawiam…",
+  "banner": "Nie można połączyć się z hubem. 1 wiadomość nie została jeszcze wysłana; zapisana w tej przeglądarce, ponawiam automatycznie.",
+  "tasks": "Zadania1 nowe · 1 w toku · 1 do przeglądu · 1 gotowe\n    \n      \n        Nowe\n        Zadanie testowe z dosc dluga nazwa numer 0\n      \n      ✓ gotowe\n    \n    \n      \n        W toku\n        Zadanie testowe z dosc dluga nazwa numer 1\n      \n      ✓ gotowe\n    \n    \n      \n        Do przeglądu\n        Zadanie testowe z dosc dluga nazwa numer 2\n      \n      ✓ gotowe\n    \n    \n      \n        Gotowe\n        Zadanie testowe z dosc dluga nazwa numer 3\n      \n      \n    ",
+  "attach": [
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz",
+   "Dołącz obraz"
+  ]
+ },
+ "errs": []
+}

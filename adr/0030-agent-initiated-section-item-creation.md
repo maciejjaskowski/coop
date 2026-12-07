@@ -59,7 +59,7 @@ Shared behavior:
 - The new node is `{id, title, html, comments: [], replies: []}` —
   `comments`/`replies` always start empty, same as a browser-created
   section/item.
-- Under `storage._write_lock`: append the node, bump the doc's `version` by
+- Under `storage.write_lock`: append the node, bump the doc's `version` by
   1, write `state.json` back. Returns `{"ok": True, "id": "<final-id>"}` —
   same response shape as `/api/reply`.
 

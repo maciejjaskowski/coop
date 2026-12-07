@@ -34,7 +34,7 @@ server never renders it; rendering is the browser's job.
 
 - All notes.json read/write logic lives in one new leaf module, `notes.py`,
   which depends only on `models.py` and `storage.py` (for shared
-  `DATA_DIR`/`_doc_dir`/`_write_lock` — one-directional: `storage.py` has no
+  `DATA_DIR`/`doc_dir`/`write_lock` — one-directional: `storage.py` has no
   notes-related code and does not import `notes.py`).
 - Exactly one module imports `notes.py`: the new `routes_notes.py`, which owns
   every notes endpoint and nothing else.
@@ -46,7 +46,7 @@ server never renders it; rendering is the browser's job.
   by accident during a future refactor — the guarantee doesn't depend on
   every future contributor remembering a rule.
 - `routes_notes.py` itself never imports `storage.py`'s `DocState`-reading
-  surface (`_load_doc_state`, `_find_target`, etc.) — it only needs
+  surface (`load_doc_state`, `find_target`, etc.) — it only needs
   `notes.py`'s own doc-existence/read/write helpers, so there's no path by
   which handling a notes request touches a doc's agent-facing state at all.
 - `SKILL.md` is updated (by the hub maintainer, not this module) to tell the
@@ -71,7 +71,7 @@ New endpoints, all in `routes_notes.py`:
 - `DELETE /api/notes/{note_id}?doc=<slug>` — deletes a note. 404 unknown doc
   / unknown `note_id`. Returns `{"ok": True}`.
 
-All four share `storage._write_lock`, the same process-wide write lock every
+All four share `storage.write_lock`, the same process-wide write lock every
 other doc-file write already uses (ADR 0005) — not a separate lock, so a
 notes write and a state.json write can never race each other's file-level
 I/O assumptions even though they touch different files.

@@ -14,6 +14,7 @@ This describes the **target state** reviewers should hold code to — not necess
 
 ## Typing & validation
 - **Type-checked with `ty`** (Astral's type checker). Enforced via pre-commit.
+- **No cross-module private use.** A module never reads or imports a `_private` name of another module. Enforced via pre-commit (`no-cross-module-private-use`, see `agents/TESTING.md`).
 - **Use pydantic `BaseModel`, not raw dicts/lists**, for structured data crossing a function or module boundary.
 
 ## Dependency wiring
@@ -29,5 +30,15 @@ This describes the **target state** reviewers should hold code to — not necess
 ## Organization
 - **Keep business logic together.** Don't scatter one piece of domain logic across unrelated modules/layers.
 
+## Message catalog
+- **`t()` returns plain text.** Escape at the `innerHTML` insertion with `escapeHtml`, and escape params that hold user text, or use `textContent` or escaped `data-*` attributes (ADR 0051). `tHtmlParams()` escapes the catalog text only: its HTML params must be escaped by the caller.
+
 ## Language
 - **Use `CONTEXT.md`'s ubiquitous language.** Names in code should match the terms defined there, not ad-hoc synonyms.
+
+## Task priority
+- **Every file in `tasks/todo/` has `priority: P1|P2|P3|blocked` in its yaml preamble.** P1 = a new feature, or a defect that a user meets in a working user-facing feature (UI bug, wrong behaviour or text, accessibility defect that blocks use). P2 = reliability, tests, docs, hardening, and nits in code or tests. P3 = contrast and touch-target polish and cosmetic layout nits. `blocked` = waits on a human decision (not a task that only edits a document a human later accepts). `severity` is review severity and is not the priority.
+- **`tasks/prioritized.csv` is generated.** Do not edit it by hand. Run `python scripts/gen_prioritized_csv.py` after adding, removing or re-prioritising a todo file; `--check` exits non-zero when the CSV is stale. Order: P1, P2, P3, blocked last; stable within a priority; new tasks append alphabetically.
+
+## Line length of wrapped documentation
+- **Wrap new markdown passages at 85 columns and template header history entries at 100.** The limits (`MAX_MARKDOWN_LINE_LENGTH = 85`, `MAX_TEMPLATE_HISTORY_LINE_LENGTH = 100` in `tests/test_0017_sent_comment_documentation_is_wrapped.py`) follow the lines of the wrapped neighbours of those passages, so a new passage reads like the text around it. They are not a project-wide rule; the owner may choose other numbers.

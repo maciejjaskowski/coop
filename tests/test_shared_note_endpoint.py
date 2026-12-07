@@ -5,18 +5,18 @@ it, but is never notified of an edit (no comments.jsonl line is written).
 
 import json
 
-from interactive_docs.storage import _load_doc_state, _write_doc_state
+from interactive_docs.storage import load_doc_state, write_doc_state
 
 
 def test_put_shared_note_sets_text_and_bumps_version_by_one(client, doc, data_dir):
-    state = _load_doc_state(doc)
+    state = load_doc_state(doc)
     start_version = state.version
 
     response = client.put("/api/shared-note", json={"doc": doc, "text": "Remember: stay terse."})
     assert response.status_code == 200
     assert response.json() == {"ok": True}
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     assert reloaded.version == start_version + 1
     assert reloaded.shared_note.text == "Remember: stay terse."
     assert reloaded.shared_note.updated_ts is not None
@@ -37,7 +37,7 @@ def test_put_shared_note_empty_text_clears_it(client, doc, data_dir):
     response = client.put("/api/shared-note", json={"doc": doc, "text": ""})
     assert response.status_code == 200
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     assert reloaded.shared_note.text == ""
 
 
@@ -45,7 +45,7 @@ def test_put_shared_note_overwrites_previous_text(client, doc, data_dir):
     client.put("/api/shared-note", json={"doc": doc, "text": "first"})
     client.put("/api/shared-note", json={"doc": doc, "text": "second"})
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     assert reloaded.shared_note.text == "second"
 
 
@@ -62,7 +62,7 @@ def test_put_shared_note_unknown_doc_404s(client):
 
 
 def test_doc_without_shared_note_defaults_to_none(client, doc):
-    state = _load_doc_state(doc)
+    state = load_doc_state(doc)
     assert state.shared_note is None
 
 
@@ -84,16 +84,16 @@ def test_ensure_shared_note_section_creates_it_for_a_doc_missing_it(client, doc,
     # Every doc created via POST /api/docs already has this section by
     # default (ADR 0036 extension) -- to exercise the backfill path, this
     # test removes it first, as if `doc` predated that default.
-    state = _load_doc_state(doc)
+    state = load_doc_state(doc)
     state.sections = [s for s in state.sections if s.id != "notatka-wspolna"]
-    _write_doc_state(doc, state)
+    write_doc_state(doc, state)
     start_version = state.version
 
     response = client.post("/api/shared-note/section", json={"doc": doc})
     assert response.status_code == 200
     assert response.json() == {"ok": True}
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     assert reloaded.version == start_version + 1
     section = next(s for s in reloaded.sections if s.id == "notatka-wspolna")
     assert section.title == "Notatka wspólna"
@@ -103,7 +103,7 @@ def test_ensure_shared_note_section_creates_it_for_a_doc_missing_it(client, doc,
 def test_ensure_shared_note_section_is_idempotent_no_op(client, doc, data_dir):
     first = client.post("/api/shared-note/section", json={"doc": doc})
     assert first.status_code == 200
-    state_after_first = _load_doc_state(doc)
+    state_after_first = load_doc_state(doc)
     version_after_first = state_after_first.version
     sections_after_first = len(state_after_first.sections)
 
@@ -111,7 +111,7 @@ def test_ensure_shared_note_section_is_idempotent_no_op(client, doc, data_dir):
     assert second.status_code == 200
     assert second.json() == {"ok": True}
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     assert reloaded.version == version_after_first
     assert len(reloaded.sections) == sections_after_first
 
@@ -131,7 +131,7 @@ def test_ensure_shared_note_section_unknown_doc_404s(client):
 def test_new_doc_gets_shared_note_section_by_default(client, data_dir):
     slug = client.post("/api/docs", json={"title": "Fresh Doc"}).json()["slug"]
 
-    state = _load_doc_state(slug)
+    state = load_doc_state(slug)
     section = next((s for s in state.sections if s.id == "notatka-wspolna"), None)
     assert section is not None
     assert section.title == "Notatka wspólna"
@@ -156,11 +156,11 @@ def test_propose_shared_note_creates_sidecar_file(client, doc, data_dir):
 
 
 def test_propose_shared_note_does_not_touch_state_json(client, doc, data_dir):
-    before = _load_doc_state(doc)
+    before = load_doc_state(doc)
 
     client.post("/api/shared-note/propose", json={"doc": doc, "text": "proposed text"})
 
-    after = _load_doc_state(doc)
+    after = load_doc_state(doc)
     assert after.version == before.version
     assert after.shared_note is None
 

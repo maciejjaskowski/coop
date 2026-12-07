@@ -8,6 +8,7 @@ May depend on models.py only.
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import os
 import re
@@ -16,15 +17,18 @@ import threading
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Annotated, Any, Iterator, TypeVar
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from interactive_docs.models import (
     AgentMetricsSummary,
+    CommentEntry,
     CommentLine,
     DocState,
     DocTarget,
+    HistoryEntry,
     LatencyStats,
     ListenerEntry,
     MetricsAggregate,
@@ -33,13 +37,22 @@ from interactive_docs.models import (
     ReadState,
     ReplyEntry,
     SharedNoteProposal,
+    UnlandedComment,
 )
 from interactive_docs.token_usage import OTelTokenUsageSource, TokenUsageSource
 
 CODE_DIR = Path(__file__).resolve().parent.parent.parent
 TEMPLATE_DIR = CODE_DIR / "_template"
-_write_lock = threading.Lock()
+write_lock = threading.Lock()
 _metrics_write_lock = threading.Lock()
+SLUG_CHARACTERS = "a-z0-9"
+DOC_SLUG_PATTERN = re.compile(rf"[{SLUG_CHARACTERS}-]+")
+COMMENT_ID_MAX_LENGTH = 64
+COMMENT_ID_PATTERN = re.compile(rf"[A-Za-z0-9_-]{{1,{COMMENT_ID_MAX_LENGTH}}}")
+
+
+def is_valid_comment_id(comment_id) -> bool:
+    return isinstance(comment_id, str) and COMMENT_ID_PATTERN.fullmatch(comment_id) is not None
 
 # Matches _template/doc.html's own header marker comment, e.g.
 # "<!-- interactive-doc template version: 38 (2026-11-27). ...". Cached by
@@ -52,7 +65,7 @@ _template_version_cache_mtime: float | None = None
 _template_version_cache_value: int | None = None
 
 
-def _template_version() -> int | None:
+def template_version() -> int | None:
     # Read fresh (by mtime) from _template/doc.html's own header comment --
     # see ADR superseding 0007 (live template serving + template_version
     # tagging). None if the file is missing or the marker comment can't be
@@ -80,6 +93,101 @@ def _template_version() -> int | None:
 _SAFE_AGENT_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
+SectionModel = TypeVar("SectionModel", bound=BaseModel)
+
+
+class OutboxConfig(BaseModel):
+    request_timeout_ms: int
+    retry_base_ms: int
+    retry_max_ms: int
+    retry_factor: float
+    storage_key_prefix: str
+
+
+class DraftsConfig(BaseModel):
+    save_debounce_ms: int
+    storage_key_prefix: str
+
+
+MIN_DISPLAY_TIMING_MS = 1
+DisplayTimingMs = Annotated[int, Field(ge=MIN_DISPLAY_TIMING_MS)]
+
+
+class UiConfig(BaseModel):
+    poll_ms: DisplayTimingMs
+    notes_poll_ms: DisplayTimingMs
+    metrics_poll_ms: DisplayTimingMs
+    tasks_poll_ms: DisplayTimingMs
+    toc_clock_ms: DisplayTimingMs
+    search_debounce_ms: DisplayTimingMs
+    search_highlight_ms: DisplayTimingMs
+    resolve_save_error_visible_ms: DisplayTimingMs
+    hand_over_copied_ms: DisplayTimingMs
+    hand_over_confirm_ms: DisplayTimingMs
+    list_poll_ms: DisplayTimingMs
+    scroll_save_delay_ms: DisplayTimingMs
+    scroll_restore_delay_ms: DisplayTimingMs
+
+
+class LivenessConfig(BaseModel):
+    silence_timeout_seconds: int
+
+
+class HandOverConfig(BaseModel):
+    timeout_seconds: int
+
+
+class FaviconConfig(BaseModel):
+    max_age_seconds: int
+
+
+class HistoryConfig(BaseModel):
+    max_entries: int
+    search_max_matches: int
+    search_snippet_radius: int
+
+
+class SlugConfig(BaseModel):
+    max_length: int = Field(ge=1, le=200)
+
+
+class PublicUrlConfig(BaseModel):
+    max_prefix_length: int = Field(ge=1)
+
+
+class AgentInstructionsConfig(BaseModel):
+    max_variants: int = Field(ge=1)
+    max_name_length: int = Field(ge=1)
+    max_text_length: int = Field(ge=1)
+    max_hook_text_length: int = Field(ge=1)
+
+
+@functools.cache
+def _read_config_yaml(config_file: Path) -> dict[str, Any]:
+    return yaml.safe_load(config_file.read_text(encoding="utf-8"))
+
+
+def _config_file() -> Path:
+    return Path(os.environ.get("INTERACTIVE_DOCS_CONFIG", str(CODE_DIR / "config.yaml")))
+
+
+def load_section(config_file: Path, section: str, model: type[SectionModel]) -> SectionModel:
+    values = dict(_read_config_yaml(config_file)[section])
+    for key in model.model_fields:
+        override = os.environ.get(f"INTERACTIVE_DOCS_{section.upper()}_{key.upper()}")
+        if override is not None:
+            values[key] = override
+    return model(**values)
+
+
+def _load_liveness() -> LivenessConfig:
+    section = load_section(_config_file(), "liveness", LivenessConfig)
+    legacy = os.environ.get("INTERACTIVE_DOCS_AGENT_SILENCE_TIMEOUT")
+    if legacy is not None and os.environ.get("INTERACTIVE_DOCS_LIVENESS_SILENCE_TIMEOUT_SECONDS") is None:
+        return section.model_copy(update={"silence_timeout_seconds": int(legacy)})
+    return section
+
+
 class Config(BaseModel):
     """The only place this package reads environment variables (dev-practices.md:
     "never read environment variables directly, all env access goes through
@@ -97,6 +205,20 @@ class Config(BaseModel):
     data_dir: Path = CODE_DIR
     otel_metrics_url: str | None = None
     sensitive: bool = True
+    outbox: OutboxConfig = Field(default_factory=lambda: load_section(_config_file(), "outbox", OutboxConfig))
+    ui: UiConfig = Field(default_factory=lambda: load_section(_config_file(), "ui", UiConfig))
+    drafts: DraftsConfig = Field(default_factory=lambda: load_section(_config_file(), "drafts", DraftsConfig))
+    liveness: LivenessConfig = Field(default_factory=lambda: _load_liveness())
+    favicon: FaviconConfig = Field(default_factory=lambda: load_section(_config_file(), "favicon", FaviconConfig))
+    hand_over: HandOverConfig = Field(default_factory=lambda: load_section(_config_file(), "hand_over", HandOverConfig))
+    history: HistoryConfig = Field(default_factory=lambda: load_section(_config_file(), "history", HistoryConfig))
+    slug: SlugConfig = Field(default_factory=lambda: load_section(_config_file(), "slug", SlugConfig))
+    public_url: PublicUrlConfig = Field(
+        default_factory=lambda: load_section(_config_file(), "public_url", PublicUrlConfig)
+    )
+    agent_instructions: AgentInstructionsConfig = Field(
+        default_factory=lambda: load_section(_config_file(), "agent_instructions", AgentInstructionsConfig)
+    )
 
 
 def _load_config() -> Config:
@@ -112,6 +234,36 @@ _config = _load_config()
 PORT = _config.port
 DATA_DIR = _config.data_dir
 SENSITIVE = _config.sensitive
+OUTBOX = _config.outbox
+DRAFTS = _config.drafts
+UI = _config.ui
+HISTORY = _config.history
+FAVICON = _config.favicon
+SLUG = _config.slug
+PUBLIC_URL = _config.public_url
+AGENT_INSTRUCTIONS = _config.agent_instructions
+AGENT_SILENCE_TIMEOUT_SECONDS = _config.liveness.silence_timeout_seconds
+HAND_OVER_TIMEOUT_SECONDS = _config.hand_over.timeout_seconds
+COMMENT_AGENT_STATES = ("received", "working", "answered")
+REPORTABLE_COMMENT_STATES = COMMENT_AGENT_STATES[1:]
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def now_iso() -> str:
+    return utc_now().isoformat(timespec="seconds")
+
+
+def _comment_state_rank(state: str | None) -> int:
+    return COMMENT_AGENT_STATES.index(state) if state in COMMENT_AGENT_STATES else -1
+
+
+def advance_comment_state(comment: CommentEntry, new_state: str) -> None:
+    if _comment_state_rank(new_state) > _comment_state_rank(comment.agent_state):
+        comment.agent_state = new_state
+        comment.agent_state_ts = now_iso()
 
 
 # NFKD alone doesn't help Polish "ł"/"Ł" -- it has no compatibility
@@ -122,14 +274,21 @@ SENSITIVE = _config.sensitive
 _SLUG_TRANSLITERATE = str.maketrans({"ł": "l", "Ł": "L"})
 
 
-def _slugify(title: str) -> str:
+def _full_slug(title: str) -> str:
     ascii_title = unicodedata.normalize("NFKD", title.translate(_SLUG_TRANSLITERATE))
     ascii_title = "".join(ch for ch in ascii_title if not unicodedata.combining(ch))
-    slug = re.sub(r"[^a-z0-9]+", "-", ascii_title.lower()).strip("-")
-    return slug
+    return re.sub(rf"[^{SLUG_CHARACTERS}]+", "-", ascii_title.lower()).strip("-")
 
 
-def _safe_name(name: str) -> str:
+def slugify(title: str) -> str:
+    return _full_slug(title)[: SLUG.max_length].strip("-")
+
+
+def slug_is_shortened(title: str) -> bool:
+    return len(_full_slug(title)) > SLUG.max_length
+
+
+def safe_name(name: str) -> str:
     # Shared traversal guard for both a doc slug and a group slug -- neither
     # may escape DATA_DIR via ".." or "/".
     if not name or "/" in name or "\\" in name or name in (".", ".."):
@@ -137,43 +296,47 @@ def _safe_name(name: str) -> str:
     return name
 
 
-def _doc_dir(slug: str) -> Path:
-    return (DATA_DIR / _safe_name(slug)).resolve()
+def resolved_data_dir() -> Path:
+    return DATA_DIR.resolve()
 
 
-def _state_file(slug: str) -> Path:
-    return _doc_dir(slug) / "state.json"
+def doc_dir(slug: str) -> Path:
+    return (DATA_DIR / safe_name(slug)).resolve()
 
 
-def _comments_file(slug: str) -> Path:
-    return _doc_dir(slug) / "comments.jsonl"
+def state_file(slug: str) -> Path:
+    return doc_dir(slug) / "state.json"
 
 
-def _listeners_file(slug: str) -> Path:
-    return _doc_dir(slug) / "listeners.json"
+def comments_file(slug: str) -> Path:
+    return doc_dir(slug) / "comments.jsonl"
 
 
-def _actions_file(slug: str) -> Path:
-    return _doc_dir(slug) / "actions.json"
+def doc_listeners_file(slug: str) -> Path:
+    return doc_dir(slug) / "listeners.json"
 
 
-def _archived_marker(slug: str) -> Path:
-    return _doc_dir(slug) / ".archived"
+def actions_file(slug: str) -> Path:
+    return doc_dir(slug) / "actions.json"
+
+
+def archived_marker(slug: str) -> Path:
+    return doc_dir(slug) / ".archived"
 
 
 def _read_state_marker(slug: str) -> Path:
-    return _doc_dir(slug) / "read_state.json"
+    return doc_dir(slug) / "read_state.json"
 
 
 def _shared_note_proposal_file(slug: str) -> Path:
-    return _doc_dir(slug) / "shared_note_proposal.json"
+    return doc_dir(slug) / "shared_note_proposal.json"
 
 
-def _load_shared_note_proposal(slug: str) -> SharedNoteProposal | None:
+def load_shared_note_proposal(slug: str) -> SharedNoteProposal | None:
     # ADR 0041: a sidecar file, never round-tripped through DocState/
     # state.json -- GET /api/state reads this separately and attaches it to
     # the response as a derived field. A missing/corrupt file is treated the
-    # same as "no pending proposal", same tolerant shape as _load_doc_state.
+    # same as "no pending proposal", same tolerant shape as load_doc_state.
     try:
         raw = json.loads(_shared_note_proposal_file(slug).read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError, OSError):
@@ -184,25 +347,25 @@ def _load_shared_note_proposal(slug: str) -> SharedNoteProposal | None:
         return None
 
 
-def _write_shared_note_proposal(slug: str, text: str, proposed_ts: str) -> None:
+def write_shared_note_proposal(slug: str, text: str, proposed_ts: str) -> None:
     _shared_note_proposal_file(slug).write_text(
         SharedNoteProposal(text=text, proposed_ts=proposed_ts).model_dump_json(indent=2),
         encoding="utf-8",
     )
 
 
-def _delete_shared_note_proposal(slug: str) -> None:
+def delete_shared_note_proposal(slug: str) -> None:
     _shared_note_proposal_file(slug).unlink(missing_ok=True)
 
 
-def _load_doc_state(slug: str) -> DocState | None:
+def load_doc_state(slug: str) -> DocState | None:
     # Shared by every handler that needs a doc's state.json. A missing file,
     # or JSON that parses but doesn't match DocState's schema, come back as
     # None rather than raising, so a malformed-but-present doc is skipped
     # (e.g. in the /api/docs listing) instead of taking the whole hub down.
     #
     # A json.JSONDecodeError is deliberately NOT folded into that same
-    # "not found" bucket (see ADR 0046): _write_doc_state writes via a
+    # "not found" bucket (see ADR 0046): write_doc_state writes via a
     # temp-file-then-os.replace swap, so once a writer's os.replace has
     # returned, every reader -- in this process or any other, lock or no
     # lock -- sees either the complete old file or the complete new one,
@@ -214,7 +377,7 @@ def _load_doc_state(slug: str) -> DocState | None:
     # (routes_docs.list_docs) catches JSONDecodeError itself, right at the
     # loop that already documents that per-doc tolerance.
     try:
-        raw_text = _state_file(slug).read_text(encoding="utf-8")
+        raw_text = state_file(slug).read_text(encoding="utf-8")
     except (FileNotFoundError, OSError):
         return None
     raw = json.loads(raw_text)
@@ -224,48 +387,48 @@ def _load_doc_state(slug: str) -> DocState | None:
         return None
 
 
-def _write_doc_state(slug: str, state: DocState) -> None:
-    # Atomic write (ADR 0046): readers never take _write_lock (and a second
+def write_doc_state(slug: str, state: DocState) -> None:
+    # Atomic write (ADR 0046): readers never take write_lock (and a second
     # process -- Claude Code's own direct file edits, ADR 0001 -- never
     # takes it at all), so a plain write_text() here could let a concurrent
     # read observe a half-written file. Writing the full content to a temp
     # file in the *same* directory (so the final step stays on one
     # filesystem) and then os.replace()-ing it into place makes the swap
-    # atomic: _state_file(slug) is always either the complete old content or
+    # atomic: state_file(slug) is always either the complete old content or
     # the complete new content, never a torn one, no matter when a reader
     # looks.
-    state_file = _state_file(slug)
+    target_path = state_file(slug)
     payload = state.model_dump_json(indent=2, exclude_none=True)
     fd, tmp_name = tempfile.mkstemp(
-        dir=state_file.parent, prefix=f".{state_file.name}.", suffix=".tmp"
+        dir=target_path.parent, prefix=f".{target_path.name}.", suffix=".tmp"
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(payload)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp_name, state_file)
+        os.replace(tmp_name, target_path)
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(tmp_name)
         raise
 
 
-def _shared_note_snapshot(slug: str) -> str | None:
+def shared_note_snapshot(slug: str) -> str | None:
     # ADR 0043: read fresh (not cached) at the moment a comments.jsonl line is
     # about to be written, same "read live, don't copy at import time" shape
-    # _template_version already has. None (the field is then omitted, same
+    # template_version already has. None (the field is then omitted, same
     # `exclude_none`-style convention as template_version) when the doc
     # doesn't load at all or has never had a shared_note set -- never an
     # exception, since every call site here is best-effort tagging of a write
     # that is going to happen regardless.
-    state = _load_doc_state(slug)
+    state = load_doc_state(slug)
     if state is None or state.shared_note is None:
         return None
     return state.shared_note.text
 
 
-def _load_read_ids(slug: str) -> set[str]:
+def load_read_ids(slug: str) -> set[str]:
     f = _read_state_marker(slug)
     if not f.exists():
         return set()
@@ -276,14 +439,14 @@ def _load_read_ids(slug: str) -> set[str]:
         return set()
 
 
-def _save_read_ids(slug: str, ids: set[str]) -> None:
-    with _write_lock:
+def save_read_ids(slug: str, ids: set[str]) -> None:
+    with write_lock:
         _read_state_marker(slug).write_text(
             ReadState(read_ids=sorted(ids)).model_dump_json(indent=2), encoding="utf-8"
         )
 
 
-def _last_activity(child: Path) -> float:
+def last_activity(child: Path) -> float:
     # Most recent of: state.json's own mtime (bumped by every Claude Code edit/reply)
     # and comments.jsonl's mtime (appended to on every browser comment) -- whichever
     # the doc was touched through more recently. Falls back to the dir's own mtime
@@ -296,7 +459,7 @@ def _last_activity(child: Path) -> float:
     return max(times)
 
 
-def _read_comments_lines(slug: str) -> list[dict[str, Any]]:
+def read_comments_lines(slug: str) -> list[dict[str, Any]]:
     # Every line of a doc's comments.jsonl, parsed, in file order -- shared by
     # GET /api/comments (ADR 0029) with whatever `tail -F` on the same file
     # already streams line-by-line. A missing file (a doc with no comments
@@ -304,11 +467,11 @@ def _read_comments_lines(slug: str) -> list[dict[str, Any]]:
     # separately by the caller. A line that fails to parse as JSON, or
     # doesn't even have an `id`, is skipped, same per-entry tolerance as the
     # rest of this module (see CommentLine in models.py).
-    comments_file = _comments_file(slug)
-    if not comments_file.exists():
+    path = comments_file(slug)
+    if not path.exists():
         return []
     lines: list[dict[str, Any]] = []
-    for raw_line in comments_file.read_text(encoding="utf-8").splitlines():
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
         raw_line = raw_line.strip()
         if not raw_line:
             continue
@@ -367,7 +530,7 @@ def _avg(values: list[int]) -> float | None:
     return round(sum(values) / len(values), 1) if values else None
 
 
-def _metrics_summary(slug: str) -> MetricsSummary:
+def metrics_summary(slug: str) -> MetricsSummary:
     # Builds GET /api/metrics' whole response (ADR 0027): regroups
     # _read_metrics_lines' flat, doc-filtered list by agent_id, then
     # computes each agent's own latest/avg/total, plus one doc-wide
@@ -446,7 +609,7 @@ def _latest_comment_ts(state: DocState) -> datetime | None:
     return best
 
 
-def _token_usage_source() -> TokenUsageSource | None:
+def token_usage_source() -> TokenUsageSource | None:
     # ADR 0032: the one concrete TokenUsageSource today is OTel-backed, read
     # at call time (not cached at import) so a test or a not-yet-provisioned
     # deployment can leave this unset and simply get no token data, the same
@@ -459,13 +622,13 @@ def _token_usage_source() -> TokenUsageSource | None:
     return OTelTokenUsageSource(base_url)
 
 
-def _cache_creation_series(agent_id: str, window_minutes: int = 60) -> list[dict[str, float]]:
+def cache_creation_series(agent_id: str, window_minutes: int = 60) -> list[dict[str, float]]:
     # Backs GET /api/metrics/cache-creation-series: per-minute cache-creation
     # token usage for one agent card's own agent_id (== VictoriaMetrics
     # `session.id`, ADR 0011), over a fixed trailing window. Same
-    # best-effort treatment as `_token_usage_source` itself -- no configured
+    # best-effort treatment as `token_usage_source` itself -- no configured
     # or reachable backend just means an empty series, never an error.
-    source = _token_usage_source()
+    source = token_usage_source()
     if source is None:
         return []
     end = datetime.now(timezone.utc)
@@ -473,22 +636,7 @@ def _cache_creation_series(agent_id: str, window_minutes: int = 60) -> list[dict
     return [point.as_dict() for point in source.cache_creation_series(agent_id, start, end)]
 
 
-def _record_api_reply_metric(doc: str, state: DocState, agent_id: str | None) -> None:
-    # ADR 0031: POST /api/reply, /api/section, and /api/item write
-    # their own metric line synchronously, at the moment the call completes,
-    # instead of leaving collect_metrics.py to infer "a reply happened" from
-    # a Write/Edit/MultiEdit tool_use entry in agent_id's own transcript --
-    # a call made through these endpoints never produces one, since the
-    # actual state.json write happens here, server-side. agent_id is
-    # caller-supplied and optional; no metric recorded without a valid one
-    # or without an existing comment to measure latency against -- the same
-    # "accepted gap, not guessed at" treatment as any other undetectable
-    # write. ack_latency_ms and final_latency_ms are identical here (unlike
-    # the transcript path's first-write/last-write distinction), since this
-    # single synchronous write is both. tokens (ADR 0032) come from whatever
-    # TokenUsageSource is configured -- None (the field is simply omitted)
-    # when none is, the same optional/pass-through treatment the transcript
-    # path's own `tokens` field already gets from MetricsLine.
+def record_agent_write_metric(doc: str, state: DocState, agent_id: str | None) -> None:
     safe_agent_id = agent_id if agent_id is not None and _SAFE_AGENT_ID_RE.match(agent_id) else None
     if safe_agent_id is None:
         return
@@ -508,7 +656,7 @@ def _record_api_reply_metric(doc: str, state: DocState, agent_id: str | None) ->
         "ack_latency_ms": latency_ms,
         "final_latency_ms": latency_ms,
     }
-    source = _token_usage_source()
+    source = token_usage_source()
     if source is not None:
         usage = source.usage_for_session(safe_agent_id, comment_dt, now)
         if usage is not None:
@@ -517,8 +665,8 @@ def _record_api_reply_metric(doc: str, state: DocState, agent_id: str | None) ->
         f.write(json.dumps(line) + "\n")
 
 
-def _read_listeners(slug: str) -> list[dict[str, Any]]:
-    listeners_file = _listeners_file(slug)
+def read_listeners(slug: str) -> list[dict[str, Any]]:
+    listeners_file = doc_listeners_file(slug)
     if not listeners_file.exists():
         return []
     try:
@@ -534,11 +682,51 @@ def _read_listeners(slug: str) -> list[dict[str, Any]]:
     return listeners
 
 
+def _parse_timestamp(value: str | None) -> datetime | None:
+    if value is None or value == "":
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _listener_view(entry: dict[str, Any]) -> dict[str, Any]:
+    last_heard = _parse_timestamp(entry.get("last_seen")) or _parse_timestamp(entry.get("registered_at"))
+    view = {
+        "agent_id": entry["agent_id"],
+        "registered_at": entry.get("registered_at"),
+        "last_seen": entry.get("last_seen"),
+        "silent": True,
+        "silent_seconds": None,
+    }
+    if last_heard is None:
+        return view
+    elapsed = max(0, int((utc_now() - last_heard).total_seconds()))
+    view["silent"] = elapsed > AGENT_SILENCE_TIMEOUT_SECONDS
+    view["silent_seconds"] = elapsed if view["silent"] else None
+    return view
+
+
+def read_listener_views(slug: str) -> list[dict[str, Any]]:
+    return [_listener_view(entry) for entry in read_listeners(slug)]
+
+
+def agent_silent_seconds(views: list[dict[str, Any]]) -> int | None:
+    durations: list[int] = []
+    for view in views:
+        if not view["silent"] or view["silent_seconds"] is None:
+            return None
+        durations.append(view["silent_seconds"])
+    return min(durations) if durations else None
+
+
 STANDARD_TAGS = ("done", "in-progress", "waiting-for-reply")
 WORK_STATUSES = ("not_started", "queued", "in_progress", "finished")
 
 
-def _tag_counts(state: DocState) -> dict[str, int]:
+def tag_counts(state: DocState) -> dict[str, int]:
     # Tags live on top-level sections only (not items/tabs) -- a free-text
     # list, but these three are the suggested/standard ones the hub's doc
     # list summarizes counts for. Matched case-insensitively, exact text only.
@@ -551,7 +739,7 @@ def _tag_counts(state: DocState) -> dict[str, int]:
     return counts
 
 
-def _work_status_counts(state: DocState) -> dict[str, int]:
+def work_status_counts(state: DocState) -> dict[str, int]:
     # implementation_status lives on any target -- a section, item, or tab
     # pane (see _walk_targets) -- unlike tags, which are section-only. Fixed
     # four-value enum (doc.html's IMPLEMENTATION_STATUS), counted exactly,
@@ -575,7 +763,7 @@ def _walk_targets(node: DocTarget) -> Iterator[DocTarget]:
         yield from _walk_targets(tab)
 
 
-def _find_target(state: DocState, section_id: str) -> DocTarget | None:
+def find_target(state: DocState, section_id: str) -> DocTarget | None:
     # Recursive lookup by id across every section/item/tab (see _walk_targets)
     # -- used by /api/reply (ADR 0028) to find the node a reply targets,
     # wherever it's nested.
@@ -586,7 +774,7 @@ def _find_target(state: DocState, section_id: str) -> DocTarget | None:
     return None
 
 
-def _collect_all_ids(state: DocState) -> set[str]:
+def collect_all_ids(state: DocState) -> set[str]:
     # Every id anywhere in a doc -- every top-level section plus every
     # nested item/tab, recursively (see _walk_targets). Used by
     # /api/section and /api/item (ADR 0030) to dedupe a server-generated id
@@ -606,9 +794,12 @@ def _collect_all_ids(state: DocState) -> set[str]:
 # other.
 SHARED_NOTE_SECTION_ID = "notatka-wspolna"
 SHARED_NOTE_SECTION_TITLE = "Notatka wspólna"
+GENERAL_SECTION_ID = "general"
+ARTIFACTS_SECTION_ID = "artifacts"
+UNRESOLVABLE_SECTION_IDS = frozenset({GENERAL_SECTION_ID, ARTIFACTS_SECTION_ID, SHARED_NOTE_SECTION_ID})
 
 
-def _unique_slug(base_slug: str, existing_ids: set[str]) -> str:
+def unique_slug(base_slug: str, existing_ids: set[str]) -> str:
     # Shared by /api/section and /api/item (ADR 0030): append -2, -3, ...
     # until unique, same collision-handling shape as create_doc's own doc-slug
     # dedupe in routes_docs.py, just against a doc's node ids instead of
@@ -621,7 +812,7 @@ def _unique_slug(base_slug: str, existing_ids: set[str]) -> str:
     return f"{base_slug}-{n}"
 
 
-def _collect_reply_ids(state: DocState) -> set[str]:
+def collect_reply_ids(state: DocState) -> set[str]:
     # Every reply id anywhere in a doc, used to compute what's unread (see
     # read_state.json above). A reply predating the id field, or one from a
     # doc using an older "replies": ["just a string", ...] shape, has no id
@@ -633,3 +824,101 @@ def _collect_reply_ids(state: DocState) -> set[str]:
                 if isinstance(reply, ReplyEntry) and reply.id is not None:
                     ids.add(reply.id)
     return ids
+
+
+def top_level_section_containing(state: DocState, target_id: str) -> DocTarget | None:
+    for section in state.sections:
+        if any(target.id == target_id for target in _walk_targets(section)):
+            return section
+    return None
+
+
+def reopen_resolved_section_on_agent_reply(state: DocState, target_id: str) -> None:
+    section = top_level_section_containing(state, target_id)
+    if section is not None and section.resolved is True:
+        section.resolved = False
+        section.resolved_ts = now_iso()
+
+
+class UnknownDocError(LookupError):
+    pass
+
+
+class UnknownSectionError(LookupError):
+    pass
+
+
+class ReservedSectionError(ValueError):
+    pass
+
+
+def rewrite_section_html(doc: str, section_id: str, html: str, agent_id: str | None) -> None:
+    """ADR 0048."""
+    if section_id == SHARED_NOTE_SECTION_ID:
+        raise ReservedSectionError(section_id)
+    with write_lock:
+        state = load_doc_state(doc)
+        if state is None:
+            raise UnknownDocError(doc)
+        target = find_target(state, section_id)
+        if target is None:
+            raise UnknownSectionError(section_id)
+        if (target.html or "") == html:
+            return
+        written_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        if bool(target.html):
+            snapshot = HistoryEntry(html=target.html, ts=target.html_ts or written_at, author=target.html_author)
+            history = [*(target.history or []), snapshot]
+            limit = HISTORY.max_entries
+            target.history = history[-limit:] if limit > 0 else history
+        target.html = html
+        target.html_author = agent_id
+        target.html_ts = written_at
+        state.version = (state.version or 0) + 1
+        write_doc_state(doc, state)
+    record_agent_write_metric(doc, state, agent_id)
+
+
+def doc_targets(doc: str) -> list[DocTarget] | None:
+    state = load_doc_state(doc)
+    if state is None:
+        return None
+    return [target for section in state.sections for target in _walk_targets(section)]
+
+
+def unlanded_comments(doc: str) -> list[UnlandedComment]:
+    state = load_doc_state(doc)
+    landed = {
+        comment.id
+        for section in (state.sections if state else [])
+        for target in _walk_targets(section)
+        for comment in target.comments
+    }
+    return [
+        UnlandedComment(id=line["id"], section_id=line["section_id"], text=line["text"], ts=line.get("ts"))
+        for line in read_comments_lines(doc)
+        if "type" not in line
+        and isinstance(line.get("text"), str)
+        and isinstance(line.get("section_id"), str)
+        and line["id"] not in landed
+    ]
+
+
+def comment_exists(slug: str, comment_id: str) -> bool:
+    return any(line.get("id") == comment_id for line in read_comments_lines(slug))
+
+
+def set_section_resolved(doc: str, section_id: str, resolved: bool) -> None:
+    if section_id in UNRESOLVABLE_SECTION_IDS:
+        raise ReservedSectionError(section_id)
+    with write_lock:
+        state = load_doc_state(doc)
+        if state is None:
+            raise UnknownDocError(doc)
+        section = next((candidate for candidate in state.sections if candidate.id == section_id), None)
+        if section is None:
+            raise UnknownSectionError(section_id)
+        section.resolved = resolved
+        section.resolved_ts = now_iso()
+        state.version = (state.version or 0) + 1
+        write_doc_state(doc, state)

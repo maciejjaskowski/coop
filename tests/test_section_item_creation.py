@@ -3,11 +3,11 @@ server slugifies/dedupes ids and writes state.json, the agent no longer does
 that by hand.
 """
 
-from interactive_docs.storage import _load_doc_state
+from interactive_docs.storage import load_doc_state
 
 
 def test_post_section_creates_top_level_section_and_bumps_version(client, doc, data_dir):
-    state = _load_doc_state(doc)
+    state = load_doc_state(doc)
     start_version = state.version
 
     response = client.post("/api/section", json={"doc": doc, "title": "New Section"})
@@ -16,7 +16,7 @@ def test_post_section_creates_top_level_section_and_bumps_version(client, doc, d
     assert body["ok"] is True
     assert body["id"] == "new-section"
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     assert reloaded.version == start_version + 1
     new_section = reloaded.sections[-1]
     assert new_section.id == "new-section"
@@ -29,7 +29,7 @@ def test_post_section_creates_top_level_section_and_bumps_version(client, doc, d
 def test_post_section_html_defaults_to_empty_string_when_omitted(client, doc, data_dir):
     response = client.post("/api/section", json={"doc": doc, "title": "No Html"})
     assert response.status_code == 200
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     assert reloaded.sections[-1].html == ""
 
 
@@ -56,7 +56,7 @@ def test_post_section_missing_title_returns_400(client, doc, data_dir):
 
 
 def test_post_item_creates_item_under_top_level_section(client, doc, data_dir):
-    state = _load_doc_state(doc)
+    state = load_doc_state(doc)
     start_version = state.version
 
     response = client.post(
@@ -66,7 +66,7 @@ def test_post_item_creates_item_under_top_level_section(client, doc, data_dir):
     body = response.json()
     assert body["id"] == "new-item"
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     assert reloaded.version == start_version + 1
     general = next(s for s in reloaded.sections if s.id == "general")
     assert len(general.items) == 1
@@ -91,7 +91,7 @@ def test_post_item_resolves_nested_parent_at_depth_greater_than_one(client, doc,
     assert response.status_code == 200
     assert response.json()["id"] == "deep-item"
 
-    reloaded = _load_doc_state(doc)
+    reloaded = load_doc_state(doc)
     general = next(s for s in reloaded.sections if s.id == "general")
     level_1 = next(i for i in general.items if i.id == "level-1")
     level_2 = next(i for i in level_1.items if i.id == "level-2")
@@ -128,7 +128,7 @@ def test_post_item_missing_fields_returns_400(client, doc, data_dir):
 
 
 def test_post_section_transliterates_polish_diacritics(client, doc, data_dir):
-    # storage._slugify transliterates (NFKD + strip combining marks, plus a
+    # storage.slugify transliterates (NFKD + strip combining marks, plus a
     # manual l/L map for "ł"/"Ł") rather than dropping non-ASCII letters, so
     # "Zażółć gęślą" slugifies to "zazolc-gesla", not "za-ó-g-l".
     # ("Notatka wspólna" itself isn't used here: every doc already has a

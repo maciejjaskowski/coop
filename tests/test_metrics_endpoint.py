@@ -1,7 +1,7 @@
 """GET /api/metrics?doc=<slug> (ADR 0027): reads every agent's own
 <DATA_DIR>/_agents/<agent_id>/metrics.jsonl, filters to this doc, and
 returns a per-agent + doc-wide summary for a UI widget -- no new counting
-mechanism, just storage._metrics_summary reshaping scripts/collect_metrics.py's
+mechanism, just storage.metrics_summary reshaping scripts/collect_metrics.py's
 own output.
 """
 import json

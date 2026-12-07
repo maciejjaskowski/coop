@@ -1,0 +1,14 @@
+{
+ "natural_reappeared": false,
+ "natural_last": [
+  "agent-00",
+  "agent-02"
+ ],
+ "forced_held": 1,
+ "forced_reappeared": false,
+ "forced_last": [
+  "agent-00",
+  "agent-02"
+ ],
+ "control_lines": 1
+}

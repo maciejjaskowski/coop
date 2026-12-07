@@ -10,7 +10,7 @@ structural half of the "agent must never touch notes.json" guarantee;
 SKILL.md carries the instructional half for an agent reading raw files
 directly instead of going through the API.
 
-Depends on storage.py for its shared DATA_DIR/_doc_dir/_write_lock (so test
+Depends on storage.py for its shared DATA_DIR/doc_dir/write_lock (so test
 isolation via `monkeypatch.setattr(storage, "DATA_DIR", tmp_path)` still
 works here, and all doc-file writes across the whole package still serialize
 through the one process-wide lock per ADR 0005) -- one-directional: storage.py
@@ -31,14 +31,14 @@ from interactive_docs.models import NoteEntry
 
 
 def _notes_file(slug: str) -> Path:
-    return storage._doc_dir(slug) / "notes.json"
+    return storage.doc_dir(slug) / "notes.json"
 
 
 def doc_exists(slug: str) -> bool:
-    # Deliberately a directory check, not storage._load_doc_state -- this
+    # Deliberately a directory check, not storage.load_doc_state -- this
     # module has no business parsing state.json just to confirm a doc
     # exists; it stays entirely off that read path.
-    return storage._doc_dir(slug).is_dir()
+    return storage.doc_dir(slug).is_dir()
 
 
 def read_notes(slug: str) -> list[NoteEntry]:
@@ -66,7 +66,7 @@ def _write_notes(slug: str, notes: list[NoteEntry]) -> None:
 def create_note(slug: str, title: str, body: str) -> NoteEntry:
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     note = NoteEntry(id=uuid.uuid4().hex, title=title, body=body, created_ts=now, updated_ts=now)
-    with storage._write_lock:
+    with storage.write_lock:
         current = read_notes(slug)
         current.append(note)
         _write_notes(slug, current)
@@ -79,7 +79,7 @@ def update_note(slug: str, note_id: str, updates: dict[str, str]) -> NoteEntry |
     # absent from `updates` leaves that field on the note untouched, same
     # presence-sensitive convention /api/reply's status fields use.
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    with storage._write_lock:
+    with storage.write_lock:
         current = read_notes(slug)
         for i, note in enumerate(current):
             if note.id != note_id:
@@ -95,7 +95,7 @@ def update_note(slug: str, note_id: str, updates: dict[str, str]) -> NoteEntry |
 
 
 def delete_note(slug: str, note_id: str) -> bool:
-    with storage._write_lock:
+    with storage.write_lock:
         current = read_notes(slug)
         remaining = [note for note in current if note.id != note_id]
         if len(remaining) == len(current):

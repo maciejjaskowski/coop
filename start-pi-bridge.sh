@@ -10,7 +10,8 @@
 # the "pi-" prefix are bridged; "0": every group in the hub is
 # bridged, with no filtering at all -- a deliberate, unsafe-by-default
 # opt-in, not a safe fallback), PI_BRIDGE_HUB_URL (default
-# http://127.0.0.1:7010), PI_BRIDGE_AGENT_ID (default pi-rpc-bridge),
+# http://127.0.0.1:${INTERACTIVE_DOCS_PORT:-7010}, so one env var moves hub
+# and bridge together), PI_BRIDGE_AGENT_ID (default pi-rpc-bridge),
 # PI_BRIDGE_PI_COMMAND (default "pi"), PI_BRIDGE_POLL_INTERVAL (default 1.5,
 # seconds).
 set -euo pipefail
@@ -37,6 +38,7 @@ if [[ -s "$NVM_DIR/nvm.sh" ]]; then
   set -u
 fi
 
+export PI_BRIDGE_HUB_URL="${PI_BRIDGE_HUB_URL:-http://127.0.0.1:${INTERACTIVE_DOCS_PORT:-7010}}"
 export INTERACTIVE_DOCS_DATA="${INTERACTIVE_DOCS_DATA:-$HOME/interactive-docs-data}"
 mkdir -p "$INTERACTIVE_DOCS_DATA"
 

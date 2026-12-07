@@ -1,17 +1,6 @@
 {
   "hooks": {
     "PostToolUse": [
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/write_times.py\"",
-            "timeout": 10,
-            "statusMessage": "Recording doc write time for observability metrics"
-          }
-        ]
-      },
       {"matcher": "Write|Edit|MultiEdit",
        "hooks": [{
         "type": "agent",
@@ -21,19 +10,6 @@
         "statusMessage": "Reviewing ADR against adr/CLAUDE.md guidance",
         "prompt": "Hook input: $ARGUMENTS\n\nParse tool_input.file_path from the JSON above (it is a path to a file just written/edited in this repo). If its basename is `CLAUDE.md`, or it is not under an `adr/` directory, or its filename does not look like an ADR (`NNNN-*.md`, e.g. `0025-foo.md`), respond immediately with {\"ok\": true} and do nothing else -- do not review non-ADR files.\n\nOtherwise: read `adr/CLAUDE.md` in the same repo for the current ADR-writing guidance. Read the ADR file at tool_input.file_path. Review the ADR strictly against adr/CLAUDE.md's guidance -- do not invent additional review criteria beyond what that file states. If the ADR violates the guidance, respond with {\"ok\": false, \"reason\": \"<concise explanation of what violates which rule, with specifics -- quote the offending text>\"}. If it fully complies, respond with {\"ok\": true}."
       }]
-      }
-    ],
-    "Stop": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/stop_metrics.py\"",
-            "timeout": 15,
-            "statusMessage": "Collecting agent observability metrics"
-          }
-        ]
       }
     ]
   }

@@ -28,3 +28,13 @@ def test_skill_prompt_path_disabled_by_empty_string(monkeypatch):
     monkeypatch.setenv("PI_BRIDGE_SKILL_PROMPT_PATH", "")
     config = load_config()
     assert config.pi_skill_prompt_path is None
+
+
+def test_heartbeat_interval_defaults_to_thirty_seconds(monkeypatch):
+    monkeypatch.delenv("PI_BRIDGE_HEARTBEAT_INTERVAL", raising=False)
+    assert load_config().heartbeat_interval_seconds == 30.0
+
+
+def test_heartbeat_interval_overridable(monkeypatch):
+    monkeypatch.setenv("PI_BRIDGE_HEARTBEAT_INTERVAL", "5")
+    assert load_config().heartbeat_interval_seconds == 5.0

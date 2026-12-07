@@ -25,3 +25,9 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: no-cross-module-private-use
+        name: no cross-module private use (agents/TESTING.md)
+        entry: python3 scripts/check_no_cross_module_private_use.py
+        language: system
+        pass_filenames: false
+        always_run: true

@@ -4,9 +4,9 @@ Status: Accepted
 
 ## Context
 
-[0005](0005-one-shared-server-process-on-one-port.md)'s `_write_lock` only
+[0005](0005-one-shared-server-process-on-one-port.md)'s `write_lock` only
 serializes writers inside `server.py`'s own process. It protects nothing
-else: a reader never takes it (`_load_doc_state` is lock-free, called from
+else: a reader never takes it (`load_doc_state` is lock-free, called from
 many request handlers and from `/api/docs`' listing loop), and
 [0001](0001-separate-state-json-from-doc-html.md)'s other writer -- Claude
 Code's own direct file edits to `state.json` -- happens entirely outside
@@ -23,18 +23,18 @@ Writing `state.json` with a plain `Path.write_text()` means the file is
 briefly truncated-then-rewritten in place. A lock-free reader (in this
 process or another) that reads during that window sees a torn, half-written
 file -- `json.loads` raises `JSONDecodeError`. Before this ADR,
-`_load_doc_state` caught that exception and returned `None`, the same value
+`load_doc_state` caught that exception and returned `None`, the same value
 it returns for a doc that was never created -- collapsing "this write raced
 a read" into "this doc does not exist".
 
 ## Decision
 
-- `_write_doc_state` writes the full new content to a temp file in the same
+- `write_doc_state` writes the full new content to a temp file in the same
   directory, `fsync`s it, then `os.replace()`s it onto `state.json`.
   `os.replace` is atomic on the same filesystem: every reader, with or
-  without `_write_lock`, in this process or another, always sees either the
+  without `write_lock`, in this process or another, always sees either the
   complete prior content or the complete new content -- never a torn one.
-- `_load_doc_state` no longer treats `json.JSONDecodeError` as "not found".
+- `load_doc_state` no longer treats `json.JSONDecodeError` as "not found".
   `FileNotFoundError`/`OSError` (the file genuinely isn't there, or can't be
   read) and a schema-validation failure (the file parses but isn't a
   `DocState`) still return `None`, the same tolerant-of-missing/malformed
@@ -54,14 +54,14 @@ a read" into "this doc does not exist".
 
 - No reader can ever observe a torn `state.json` again, regardless of which
   of the doc's writers (Claude Code's own edit, or any `server.py` route
-  under `_write_lock`) is mid-write, and regardless of whether the reader
-  itself holds `_write_lock`.
+  under `write_lock`) is mid-write, and regardless of whether the reader
+  itself holds `write_lock`.
 - A genuinely corrupt `state.json` is now visible (an exception, surfaced as
   a 500 by most routes) instead of silently indistinguishable from a doc
   that was never created, at the cost of `/api/docs`' listing loop needing
   its own explicit tolerance for that same case so one bad doc doesn't 500
   the whole hub's doc list.
-- `_write_doc_state` now does one extra `mkstemp`/`fsync`/`os.replace` per
+- `write_doc_state` now does one extra `mkstemp`/`fsync`/`os.replace` per
   write instead of one `write_text()` -- still "a plain file on disk"
   ([0014](0014-json-files-as-storage.md)), just written via the standard
   write-temp-then-rename idiom instead of in place.

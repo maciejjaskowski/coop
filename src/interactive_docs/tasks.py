@@ -7,8 +7,8 @@ routes_tasks.py's endpoints, never by direct file edit, per ADR 0028/0031/
 0035's precedent of moving agent-facing writes off direct state.json/file
 edits and onto API endpoints.
 
-Depends on storage.py for its shared DATA_DIR/_doc_dir/_write_lock/
-_comments_file/_template_version, same as notes.py and groups.py.
+Depends on storage.py for its shared DATA_DIR/doc_dir/write_lock/
+comments_file/template_version, same as notes.py and groups.py.
 """
 
 from __future__ import annotations
@@ -28,13 +28,13 @@ MAX_NAME_WORDS = 6
 
 
 def _tasks_file(slug: str) -> Path:
-    return storage._doc_dir(slug) / "tasks.json"
+    return storage.doc_dir(slug) / "tasks.json"
 
 
 def doc_exists(slug: str) -> bool:
     # Same directory-existence check notes.py's doc_exists uses -- no need to
     # parse state.json just to confirm a doc exists.
-    return storage._doc_dir(slug).is_dir()
+    return storage.doc_dir(slug).is_dir()
 
 
 def validate_name(name: str) -> str | None:
@@ -80,7 +80,7 @@ def create_task(slug: str, name: str) -> TaskEntry:
         created_ts=now,
         updated_ts=now,
     )
-    with storage._write_lock:
+    with storage.write_lock:
         current = read_tasks(slug)
         current.append(task)
         _write_tasks(slug, current)
@@ -93,7 +93,7 @@ def set_status(slug: str, task_id: str, status: str) -> TaskEntry | None:
     # the one "done" exception (complete_task below) can share this same
     # read-modify-write shape without a status allowlist param.
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    with storage._write_lock:
+    with storage.write_lock:
         current = read_tasks(slug)
         for i, task in enumerate(current):
             if task.id != task_id:
@@ -115,15 +115,15 @@ def complete_task(slug: str, task_id: str) -> TaskEntry | None:
     updated = set_status(slug, task_id, "done")
     if updated is None:
         return None
-    comments_file = storage._comments_file(slug)
-    with storage._write_lock, comments_file.open("a", encoding="utf-8") as f:
+    comments_file = storage.comments_file(slug)
+    with storage.write_lock, comments_file.open("a", encoding="utf-8") as f:
         control_line = TaskDoneLine(
             doc=slug,
             task_id=task_id,
             id=uuid.uuid4().hex,
             ts=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            template_version=storage._template_version(),
-            shared_note=storage._shared_note_snapshot(slug),
+            template_version=storage.template_version(),
+            shared_note=storage.shared_note_snapshot(slug),
         )
         f.write(control_line.model_dump_json(exclude_none=True) + "\n")
     return updated

@@ -22,7 +22,7 @@ sys.path.insert(0, _SCRIPT_DIR)
 
 import httpx  # noqa: E402
 
-from bridges.config import load_config  # noqa: E402
+from bridges.config import LOGGER_NAME, load_config  # noqa: E402
 from bridges.daemon import PiBridgeDaemon  # noqa: E402
 from bridges.hub_client import HubClient  # noqa: E402
 from bridges.pi_rpc import PiRpcBridge  # noqa: E402
@@ -43,9 +43,15 @@ def main() -> None:
         skill_prompt_path=config.pi_skill_prompt_path,
         hub_url=config.hub_url,
     )
-    daemon = PiBridgeDaemon(hub, bridge, agent_id=config.agent_id, cursor_path=config.cursor_file_path)
+    daemon = PiBridgeDaemon(
+        hub,
+        bridge,
+        agent_id=config.agent_id,
+        cursor_path=config.cursor_file_path,
+        heartbeat_interval_seconds=config.heartbeat_interval_seconds,
+    )
 
-    logging.getLogger("pi_bridge").info(
+    logging.getLogger(LOGGER_NAME).info(
         "pi-rpc bridge starting (require_marker=%s, hub=%s, agent_id=%s, pi=%s)",
         config.require_marker, config.hub_url, config.agent_id, config.pi_command,
     )

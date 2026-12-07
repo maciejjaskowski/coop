@@ -2,6 +2,10 @@
 
 Status: Accepted
 
+Note: [0049](0049-agent-heartbeat-and-per-comment-state.md) (Proposed) amends the
+"no automatic timeout or liveness check" consequence below with heartbeats.
+The add-only/clear-only split stays.
+
 ## Context
 
 Multiple Claude Code agents might watch the same doc over its lifetime

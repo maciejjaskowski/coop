@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI review</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  details > summary { cursor: pointer; }
+  .badge { display:inline-flex; align-items:center; gap:.3rem; padding:.1rem .5rem; border-radius:9999px; font-size:.75rem; font-weight:600; border:1px solid; }
+  .v-violated { background:#fee2e2; color:#7f1d1d; border-color:#f87171; }
+  .v-partial { background:#fef3c7; color:#78350f; border-color:#f59e0b; }
+  .v-holds { background:#dcfce7; color:#14532d; border-color:#4ade80; }
+  .v-unverifiable { background:#e2e8f0; color:#1e293b; border-color:#94a3b8; }
+  .v-unknown { background:#fff; color:#334155; border-color:#94a3b8; border-style:dashed; }
+  .bar-btn[aria-pressed="true"] { outline:3px solid #0f172a; outline-offset:1px; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+<header class="sticky top-0 z-20 bg-white border-b border-slate-300 shadow-sm">
+  <div class="max-w-6xl mx-auto px-4 py-3 space-y-2">
+    <div class="flex flex-wrap items-center gap-3">
+      <h1 class="text-lg font-bold">UI review</h1>
+      <span id="source" class="text-xs text-slate-600"></span>
+      <label class="ml-auto text-sm text-blue-800 underline cursor-pointer">Load .jsonl file
+        <input id="picker" type="file" accept=".jsonl,.json,.txt" class="sr-only">
+      </label>
+    </div>
+    <div id="summary" class="flex flex-wrap gap-2" role="group" aria-label="Verdict summary (click to filter)"></div>
+    <div class="flex flex-wrap items-center gap-3 text-sm">
+      <label>Verdict
+        <select id="fVerdict" class="border border-slate-400 rounded px-1 py-0.5 bg-white">
+          <option value="">all</option><option>violated</option><option>partial</option><option>holds</option><option>unverifiable</option>
+        </select></label>
+      <label>Severity
+        <select id="fSeverity" class="border border-slate-400 rounded px-1 py-0.5 bg-white">
+          <option value="">all</option><option>high</option><option>medium</option><option>low</option><option value="none">none</option>
+        </select></label>
+      <label class="flex-1 min-w-[12rem]"><span class="sr-only">Search</span>
+        <input id="fText" type="search" placeholder="Search text..." class="w-full border border-slate-400 rounded px-2 py-0.5"></label>
+      <button id="reset" class="text-blue-800 underline">Reset</button>
+      <span id="shown" class="text-slate-600" aria-live="polite"></span>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 py-4 space-y-6">
+  <div id="error" class="hidden"></div>
+  <div id="drop" class="hidden border-2 border-dashed border-slate-400 rounded p-6 text-center text-slate-700">Drop a findings .jsonl file here</div>
+  <details id="bad" class="hidden border border-red-400 bg-red-50 rounded p-3">
+    <summary id="badSummary" class="font-semibold text-red-900"></summary>
+    <ul id="badList" class="mt-2 text-xs font-mono space-y-1"></ul>
+  </details>
+  <div id="groups" class="space-y-8"></div>
+</main>
+
+<div id="lightbox" class="hidden fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Screenshot">
+  <button id="lbClose" class="absolute top-3 right-4 text-white text-3xl leading-none" aria-label="Close">&times;</button>
+  <img id="lbImg" alt="" class="max-w-full max-h-[85vh] object-contain bg-white">
+  <p id="lbCap" class="text-white text-sm mt-3 max-w-3xl text-center"></p>
+</div>
+
+<script>
+const VERDICTS = ['violated','partial','holds','unverifiable'];
+const SEV_RANK = {high:0, medium:1, low:2};
+const FILE = 'findings.jsonl';
+let findings = [], badLines = [], sourceLabel = '';
+const $ = id => document.getElementById(id);
+
+// Safe element builder: text only via textContent.
+function h(tag, cls, text, attrs) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+const str = v => (v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v));
+const arr = v => Array.isArray(v) ? v : (v == null || v === '' ? [] : [v]);
+const verdictOf = f => VERDICTS.includes(f.verdict) ? f.verdict : 'unknown';
+const sevOf = f => ['high','medium','low'].includes(f.severity) ? f.severity : 'none';
+const ICON = {violated:'✖', partial:'◐', holds:'✔', unverifiable:'?', unknown:'•'};
+
+function parse(text) {
+  findings = []; badLines = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim()) return;
+    try {
+      const o = JSON.parse(line);
+      if (o === null || typeof o !== 'object' || Array.isArray(o)) throw new Error('not a JSON object');
+      findings.push(o);
+    } catch (e) { badLines.push({n: i + 1, line, err: e.message}); }
+  });
+}
+
+function badge(v) {
+  return h('span', 'badge v-' + v, ICON[v] + ' ' + v);
+}
+
+function matches(f) {
+  const v = $('fVerdict').value, s = $('fSeverity').value, q = $('fText').value.trim().toLowerCase();
+  if (v && verdictOf(f) !== v) return false;
+  if (s && sevOf(f) !== s) return false;
+  if (q && !JSON.stringify(f).toLowerCase().includes(q)) return false;
+  return true;
+}
+const rank = f => VERDICTS.indexOf(verdictOf(f)) === -1 ? 9 : VERDICTS.indexOf(verdictOf(f));
+function cmp(a, b) {
+  return rank(a) - rank(b) || (SEV_RANK[sevOf(a)] ?? 3) - (SEV_RANK[sevOf(b)] ?? 3) || str(a.id).localeCompare(str(b.id), undefined, {numeric:true});
+}
+
+function renderSummary() {
+  const box = $('summary'); box.replaceChildren();
+  const counts = {}; findings.forEach(f => counts[verdictOf(f)] = (counts[verdictOf(f)] || 0) + 1);
+  const all = h('button', 'bar-btn badge v-unknown text-sm', 'total ' + findings.length, {type:'button', 'aria-pressed': String(!$('fVerdict').value)});
+  all.onclick = () => { $('fVerdict').value = ''; render(); };
+  box.append(all);
+  [...VERDICTS, 'unknown'].forEach(v => {
+    if (v === 'unknown' && !counts.unknown) return;
+    const b = h('button', 'bar-btn badge text-sm v-' + v, ICON[v] + ' ' + v + ': ' + (counts[v] || 0), {type:'button', 'aria-pressed': String($('fVerdict').value === v)});
+    b.onclick = () => { $('fVerdict').value = $('fVerdict').value === v ? '' : v; render(); };
+    box.append(b);
+  });
+}
+
+function section(title, children) {
+  const d = h('details', 'mt-2');
+  d.append(h('summary', 'text-sm font-medium text-slate-700', title));
+  children.forEach(c => d.append(c));
+  return d;
+}
+
+function card(f) {
+  const v = verdictOf(f), sev = sevOf(f);
+  const c = h('article', 'bg-white border border-slate-300 rounded-lg p-4 shadow-sm');
+  c.style.borderLeft = '6px solid ' + {violated:'#dc2626', partial:'#d97706', holds:'#16a34a', unverifiable:'#64748b', unknown:'#94a3b8'}[v];
+  const top = h('div', 'flex flex-wrap items-center gap-2');
+  top.append(h('code', 'text-xs bg-slate-100 px-1.5 py-0.5 rounded', str(f.id) || '(no id)'), badge(v));
+  if (sev !== 'none') top.append(h('span', 'text-xs font-semibold ' + (sev === 'high' ? 'text-red-800' : sev === 'medium' ? 'text-amber-800' : 'text-slate-700'), 'severity: ' + sev));
+  if (f.viewport) top.append(h('span', 'ml-auto text-xs text-slate-600', 'viewport ' + str(f.viewport)));
+  c.append(top);
+  if (f.question) c.append(h('p', 'mt-2 text-xs italic text-slate-600', str(f.question)));
+  c.append(h('p', 'mt-1 font-medium', str(f.summary) || '(no summary)'));
+
+  if (f.reasoning) c.append(section('Reasoning', [h('p', 'mt-1 text-sm whitespace-pre-wrap', str(f.reasoning))]));
+  const repro = arr(f.repro);
+  if (repro.length) { const ol = h('ol', 'mt-1 ml-5 list-decimal text-sm space-y-0.5'); repro.forEach(s => ol.append(h('li', null, str(s)))); c.append(section('Repro steps (' + repro.length + ')', [ol])); }
+  if (f.suggested_fix) { const p = h('p', 'mt-2 text-sm bg-blue-50 border border-blue-200 rounded p-2'); p.append(h('strong', null, 'Suggested fix: '), document.createTextNode(str(f.suggested_fix))); c.append(p); }
+
+  const ev = arr(f.evidence).map(e => typeof e === 'string' ? {path:e} : e).filter(e => e && e.path);
+  if (ev.length) {
+    const row = h('div', 'mt-3 flex flex-wrap gap-3');
+    ev.forEach(e => {
+      const b = h('button', 'block w-40 text-left group', null, {type:'button', 'aria-label': 'Open screenshot: ' + str(e.caption || e.path)});
+      const img = h('img', 'w-40 h-28 object-cover object-top border border-slate-300 rounded bg-slate-100 group-hover:ring-2 ring-blue-500', null, {src: str(e.path), alt: str(e.caption || e.path), loading: 'lazy'});
+      img.onerror = () => { img.replaceWith(h('div', 'w-40 h-28 flex items-center justify-center text-xs text-center text-slate-600 border border-dashed border-slate-400 rounded p-1', 'Image not loaded: ' + str(e.path))); };
+      b.append(img, h('span', 'block text-xs text-slate-700 mt-1 line-clamp-2', str(e.caption)));
+      b.onclick = () => openLb(e);
+      row.append(b);
+    });
+    c.append(row);
+  }
+  return c;
+}
+
+function openLb(e) {
+  $('lbImg').src = str(e.path); $('lbImg').alt = str(e.caption || e.path); $('lbCap').textContent = str(e.caption || e.path);
+  $('lightbox').classList.remove('hidden'); $('lbClose').focus();
+}
+function closeLb() { $('lightbox').classList.add('hidden'); $('lbImg').removeAttribute('src'); }
+
+function render() {
+  renderSummary();
+  const vis = findings.filter(matches).sort(cmp);
+  $('shown').textContent = 'Showing ' + vis.length + ' of ' + findings.length;
+  const groups = new Map();
+  vis.forEach(f => { const k = str(f.principle) || '(no principle)'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); });
+  const ordered = [...groups.entries()].sort((a, b) => Math.min(...a[1].map(rank)) - Math.min(...b[1].map(rank)) || a[0].localeCompare(b[0]));
+  const root = $('groups'); root.replaceChildren();
+  ordered.forEach(([name, list]) => {
+    const s = h('section');
+    const head = h('div', 'flex flex-wrap items-center gap-2 border-b border-slate-300 pb-1 mb-3');
+    head.append(h('h2', 'text-base font-bold', name));
+    const cnt = {}; list.forEach(f => cnt[verdictOf(f)] = (cnt[verdictOf(f)] || 0) + 1);
+    [...VERDICTS, 'unknown'].forEach(v => { if (cnt[v]) head.append(h('span', 'badge v-' + v, ICON[v] + ' ' + cnt[v] + ' ' + v)); });
+    s.append(head);
+    const grid = h('div', 'grid gap-3');
+    list.forEach(f => grid.append(card(f)));
+    s.append(grid); root.append(s);
+  });
+  if (!vis.length && findings.length) root.append(h('p', 'text-slate-600', 'No findings match the filters.'));
+
+  const bad = $('bad'); $('badList').replaceChildren();
+  bad.classList.toggle('hidden', !badLines.length);
+  if (badLines.length) {
+    $('badSummary').textContent = 'Bad lines: ' + badLines.length + ' line(s) could not be parsed';
+    badLines.forEach(b => $('badList').append(h('li', null, 'line ' + b.n + ' (' + b.err + '): ' + b.line.slice(0, 300))));
+  }
+}
+
+function showError(msg) {
+  const e = $('error'); e.replaceChildren(); e.className = 'border border-amber-500 bg-amber-50 rounded p-4 space-y-2';
+  e.append(h('p', 'font-semibold', 'Could not load ' + FILE), h('p', 'text-sm', msg));
+  e.append(h('p', 'text-sm', 'Serve this folder over http (from the repo root), then open http://localhost:8140/ :'));
+  e.append(h('pre', 'bg-slate-900 text-slate-100 text-sm rounded p-2 overflow-x-auto', 'python3 -m http.server 8140 --directory tasks/review_ui'));
+  e.append(h('p', 'text-sm', 'Or load a .jsonl file with the picker above, or drop it on this page. Screenshots resolve only when the page is served over http (relative paths are blocked on file://), so with a manually loaded file they may show "Image not loaded".'));
+  $('drop').classList.remove('hidden');
+}
+
+function load(text, label) {
+  $('error').className = 'hidden'; $('drop').classList.add('hidden');
+  parse(text); sourceLabel = label; $('source').textContent = label + ' • ' + findings.length + ' findings';
+  render();
+}
+async function init() {
+  try {
+    const r = await fetch(FILE, {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    load(await r.text(), FILE);
+  } catch (e) { showError('Reason: ' + e.message + '. (Chromium blocks fetch() on file:// pages.)'); renderSummary(); }
+}
+async function loadFile(file) { if (file) load(await file.text(), file.name + ' (manual)'); }
+
+$('picker').onchange = e => loadFile(e.target.files[0]);
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
+['fVerdict','fSeverity'].forEach(id => $(id).onchange = render);
+$('fText').oninput = render;
+$('reset').onclick = () => { $('fVerdict').value = ''; $('fSeverity').value = ''; $('fText').value = ''; render(); };
+$('lbClose').onclick = closeLb;
+$('lightbox').onclick = e => { if (e.target === $('lightbox')) closeLb(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLb(); });
+init();
+</script>
+</body>
+</html>

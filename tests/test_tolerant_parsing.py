@@ -59,3 +59,20 @@ def test_malformed_section_dropped_other_sections_still_load(client, doc, data_d
     # too -- /api/docs re-parses the same state.json to build its listing.
     docs = client.get("/api/docs").json()
     assert doc in [d["slug"] for d in docs]
+
+
+def test_legacy_nested_items_load_and_survive_untouched(client, doc, data_dir):
+    state_file = data_dir / doc / "state.json"
+    raw = json.loads(state_file.read_text(encoding="utf-8"))
+    raw["sections"][0]["items"] = [
+        {"id": "old-item", "title": "Old", "html": "<p>x</p>", "items": [{"id": "old-nested", "title": "Deep", "html": ""}]}
+    ]
+    state_file.write_text(json.dumps(raw), encoding="utf-8")
+
+    response = client.get("/api/state", params={"doc": doc})
+
+    assert response.status_code == 200
+    items = response.json()["sections"][0]["items"]
+    assert [i["id"] for i in items] == ["old-item"]
+    assert [i["id"] for i in items[0]["items"]] == ["old-nested"]
+    assert json.loads(state_file.read_text(encoding="utf-8"))["sections"][0]["items"][0]["id"] == "old-item"

@@ -87,13 +87,54 @@ since retries, compaction, or follow-up work can still continue past that
 point. Only the no-further-work signal means the accumulated text is the
 complete reply.
 
-A feed call also carries which section the comment belongs to, since Pi has
-no other way of knowing: Pi's own request format for running a piece of
-text as a prompt has exactly one field for that text and no sibling field
-the model side of Pi's RPC mode actually reads, so the section identifier
-travels as a plain text prefix inside that one field instead, on every
-feed call, rather than as a separate piece of structured data Pi's own
-protocol has no place for.
+A feed call also carries which doc and which section the comment belongs
+to, since Pi has no other way of knowing: Pi's own request format for
+running a piece of text as a prompt has exactly one field for that text and
+no sibling field the model side of Pi's RPC mode actually reads, so both
+identifiers travel as plain text prefixes inside that one field instead, on
+every feed call: a `<doc>` tag with the doc slug, then a `<section_id>` tag,
+each on its own line, then the comment text. They are not separate
+structured data, because Pi's own protocol has no place for that.
+
+Amendment 2026-12-06: the `<doc>` tag was added to the message format
+(before, Pi had no doc slug and searched for it). The same amendment fixes
+how reply text is joined. Pi reports each assistant text block as separate
+activity notifications (`text_start`, `text_delta`, `text_end`; see Pi's
+`docs/json.md`). A text fragment that does not directly follow another text
+fragment starts a new block, and `REPLY_BLOCK_SEPARATOR` (a blank line) is
+placed between it and the earlier text, unless a newline already sits at
+that join. Fragments of one block are joined as they are. The final text of
+a block (`text_end.content`) is not used.
+
+Amendment 2026-12-06 (Proposed): the skill prompt tells Pi to post its
+answer through `POST /api/reply` itself, and Pi then ends its turn with a
+closing sentence such as "I posted a reply". The daemon used to post that
+sentence as a second answer, and the thinking text as a third block. The
+bridge now watches Pi's `tool_execution_start`/`tool_execution_end`
+notifications: a `bash` call whose command mentions `/api/reply` and ends
+without `isError` marks the reply `posted_own_reply`. For such a turn the
+daemon posts no thinking and no final text; it only marks the comment
+`answered`. A turn where Pi did not post itself keeps the behaviour above.
+
+Amendment 2026-12-06 (Proposed): a comment that carries `new_section_title`
+or `new_item_title` makes the daemon create that section (or sub-thread)
+through `POST /api/section` (or `POST /api/item`) before landing, and the
+comment is then landed, fed and answered in the new node. When the hub
+refuses the creation (for example a title with no valid slug), the comment
+is not lost: the daemon lands it in the `general` section and posts a reply
+there, tied to the comment, that names the title and the hub's reason and
+says the section was not created. The comment is not fed to Pi. Only that
+line is affected; the doc's worker keeps running and handles the next
+comment. This follows the "No lost communication" principle.
+
+Amendment 2026-12-06 (Proposed): a `curl` that exits 0 after an HTTP error
+(400, 500) would count as posted, and the answer would be lost. The skill
+prompt now tells Pi to call `POST /api/reply` with `curl -f` (or `--fail`),
+and the bridge counts a reply call as posted only when its command carries
+that flag and the call ends without `isError`. A reply call without the flag
+is not counted, so the daemon posts the final text itself. The bridge does
+not read the HTTP status from the tool output, because Pi's tool result
+format is not part of the protocol this bridge relies on.
 
 A dead process — exited, stdout closed before a reply was read, or an
 unparseable response — marks that session paused and raises the crash

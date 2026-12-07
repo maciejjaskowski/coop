@@ -15,6 +15,45 @@ TEMPLATE_SOURCE = storage.TEMPLATE_DIR.joinpath("doc.html").read_text(encoding="
 CURRENT_TEMPLATE_VERSION = int(
     re.search(r"interactive-doc template version:\s*(\d+)", TEMPLATE_SOURCE).group(1)
 )
+FIRST_VERSION_WITH_A_COMPLETE_CHANGELOG = 40
+HEADER_END = "-->"
+CHANGELOG_ENTRY_PATTERN = re.compile(r"^ {5}v(\d+) (?:\(|[a-z]+ )")
+ENTRY_PRECEDING_LINE_END = "."
+WRAPPED_PROSE_AFTER_ENTRY = """     v40 adds a thing and wraps to the next line,
+     v41 starts a prose line that is no entry
+     and ends here.
+     v42 adds another thing.
+"""
+ENTRY_AFTER_ENTRY = """     v41 adds a thing.
+     v42 adds another thing.
+"""
+
+
+def documented_versions(header):
+    lines = header.splitlines()
+    documented = set()
+    for previous_line, line in zip([""] + lines, lines):
+        entry = CHANGELOG_ENTRY_PATTERN.match(line)
+        starts_a_paragraph = not previous_line or previous_line.rstrip().endswith(ENTRY_PRECEDING_LINE_END)
+        if entry and starts_a_paragraph:
+            documented.add(int(entry.group(1)))
+    return documented
+
+
+def test_header_changelog_has_an_entry_for_every_version_up_to_the_current_one():
+    header = TEMPLATE_SOURCE[: TEMPLATE_SOURCE.index(HEADER_END)]
+
+    expected = set(range(FIRST_VERSION_WITH_A_COMPLETE_CHANGELOG, CURRENT_TEMPLATE_VERSION + 1))
+
+    assert sorted(expected - documented_versions(header)) == []
+
+
+def test_changelog_entry_counting_ignores_a_wrapped_prose_line_that_starts_with_a_version():
+    assert documented_versions(WRAPPED_PROSE_AFTER_ENTRY) == {40, 42}
+
+
+def test_changelog_entry_counting_counts_consecutive_entries():
+    assert documented_versions(ENTRY_AFTER_ENTRY) == {41, 42}
 
 
 def _last_jsonl_line(path):

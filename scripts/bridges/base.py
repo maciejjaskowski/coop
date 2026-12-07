@@ -10,6 +10,7 @@ interface, not extending any registry/plugin-loading machinery here.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 
 
@@ -27,22 +28,44 @@ class BridgeReply:
     from `text`, its final answer, so a caller can post them as two distinct
     hub replies (see `daemon.py`'s `_handle_line`). `thinking` is often
     empty -- not every turn produces any, and an implementation with no
-    concept of thinking content at all always leaves it empty."""
+    concept of thinking content at all always leaves it empty.
+
+    `posted_own_reply` is True when the underlying tool already posted its
+    answer to the hub itself during the turn; `text` is then only the tool's
+    own narration about that post, and a caller must not post it again."""
 
     thinking: str
     text: str
+    posted_own_reply: bool = False
+
+
+ThinkingPoster = Callable[[str], None]
 
 
 class Bridge(ABC):
     @abstractmethod
-    def send(self, doc: str, text: str, section_id: str) -> BridgeReply:
+    def send(
+        self,
+        doc: str,
+        text: str,
+        section_id: str,
+        comment_id: str,
+        post_thinking: ThinkingPoster | None = None,
+    ) -> BridgeReply:
         """Feed `text` verbatim into `doc`'s own session -- starting one
         lazily on first use for that doc -- and return that session's
         reply as a `BridgeReply` (thinking content, if any, plus the final
         answer), both verbatim. Raises `BridgeCrashed` if the session's
         underlying process has died. `section_id` identifies which section
-        the comment belongs to, for an implementation that needs to tell
-        the underlying tool that (see `pi_rpc.py`'s own use of it)."""
+        the comment belongs to and `comment_id` which comment it is, for an
+        implementation that needs to tell the underlying tool that (see
+        `pi_rpc.py`'s own use of them).
+
+        `post_thinking`, when given, is called with the turn's thinking text
+        at the latest moment that is still before the underlying tool posts
+        its own reply to the hub (adr/0047), so the thinking reply lands
+        first. Thinking handed to it is then left out of the returned
+        `BridgeReply.thinking`."""
 
     @abstractmethod
     def restart(self, doc: str) -> None:

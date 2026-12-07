@@ -80,7 +80,7 @@ def test_notes_json_is_its_own_file_separate_from_state_json(client, doc, data_d
     client.post("/api/notes", json={"doc": doc, "title": "Note", "body": "body"})
     assert (data_dir / doc / "notes.json").exists()
 
-    state = storage._load_doc_state(doc)
+    state = storage.load_doc_state(doc)
     assert "notes" not in state.model_dump()
 
 

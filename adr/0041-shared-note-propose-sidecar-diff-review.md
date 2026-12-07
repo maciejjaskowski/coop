@@ -37,7 +37,7 @@ A new sidecar file, `<slug>/shared_note_proposal.json`, holds at most one
 pending proposal per doc: `{"text": "...", "proposed_ts": "..."}`. It is
 **never** merged into `DocState`/`state.json` — `DocState` (models.py) gains
 no new field for it, so it can never accidentally round-trip through
-`storage._load_doc_state`/`_write_doc_state` the way a real `state.json`
+`storage.load_doc_state`/`write_doc_state` the way a real `state.json`
 field would.
 
 `POST /api/shared-note/propose` (routes_comments.py, alongside `PUT
@@ -45,10 +45,10 @@ field would.
 
 - 400 `{"error": "shared-note/propose needs doc"}` if `doc` is missing.
 - 404 `{"error": "unknown doc"}` if the doc's `state.json` doesn't load.
-- Otherwise, under `storage._write_lock`, writes/overwrites the sidecar file
-  via `storage._write_shared_note_proposal(doc, text, now)`. **Last proposal
+- Otherwise, under `storage.write_lock`, writes/overwrites the sidecar file
+  via `storage.write_shared_note_proposal(doc, text, now)`. **Last proposal
   wins** — a second call simply replaces the file, no queueing, no locking
-  beyond the existing `_write_lock`, since only one proposal can be pending
+  beyond the existing `write_lock`, since only one proposal can be pending
   per doc. Returns `{"ok": True}`.
 - Deliberately does **not** touch `state.json` (no `version` bump) and does
   **not** write a `comments.jsonl` line — same silent-by-design spirit as
@@ -58,7 +58,7 @@ field would.
   own doc page, not via a comment/tail-F event.
 
 `GET /api/state` (routes_docs.py) reads the sidecar fresh on every request
-via `storage._load_shared_note_proposal(doc)` and, if present, attaches it to
+via `storage.load_shared_note_proposal(doc)` and, if present, attaches it to
 the JSON response as `pending_shared_note_proposal` (omitted entirely when no
 sidecar exists — same "absent, not null" convention `shared_note` itself
 already uses when a doc has none). This is a **derived, transient** field,
@@ -68,7 +68,7 @@ part of the pydantic model that gets serialized back to disk).
 
 `PUT /api/shared-note` (the existing ADR 0036 endpoint) gains one addition:
 after it successfully writes `state.json`, it calls
-`storage._delete_shared_note_proposal(doc)` — a `Path.unlink(missing_ok=True)`
+`storage.delete_shared_note_proposal(doc)` — a `Path.unlink(missing_ok=True)`
 no-op if there was never a pending proposal. Every save resolves whatever was
 pending, regardless of whether the saved text matches the proposal verbatim:
 the user may have copy-edited the agent's suggestion before saving, or

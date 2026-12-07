@@ -97,3 +97,18 @@ new, hiding nothing new.
 - A reader that wants to skip or specially render thinking content can do
   so with one field check; a reader that does nothing differently simply
   sees an extra, ordinary-looking reply in the list.
+
+## Amendment (Proposed): how the bridge keeps the thinking first
+
+When Pi posts its own reply through `curl` during the turn, the end of the
+turn comes after that reply. A thinking reply posted at the end of the turn
+therefore landed after Pi's answer. The bridge now hands the thinking over
+as soon as Pi has finished writing its reply call (`toolcall_end`), which is
+before Pi runs the call, and posts it as the `kind="thinking"` reply then.
+Thinking that Pi produces after its own reply is not posted, so a turn still
+carries at most one thinking reply. A turn where Pi makes no reply call
+keeps the old order: thinking, then the bridge's final-answer reply.
+The same fallback holds when Pi emits no `toolcall_end` event for its reply
+call: the thinking then comes back with the turn's result, and the bridge
+posts it after Pi's own reply, as before this amendment. A failing hub call
+while handing the thinking over is logged and does not end the turn.

@@ -32,7 +32,7 @@ router = APIRouter()
 
 
 def _group_dir(group: str) -> Path:
-    return (storage.DATA_DIR / "_groups" / storage._safe_name(group)).resolve()
+    return (storage.DATA_DIR / "_groups" / storage.safe_name(group)).resolve()
 
 
 def _group_events_file(group: str) -> Path:
@@ -43,12 +43,12 @@ def _group_listeners_file(group: str) -> Path:
     return _group_dir(group) / "listeners.json"
 
 
-def _group_actions_file(group: str) -> Path:
+def group_actions_file(group: str) -> Path:
     return _group_dir(group) / "actions.json"
 
 
-def _append_group_event(group: str, event: dict[str, Any]) -> None:
-    # Caller already holds storage._write_lock. One line per structural
+def append_group_event(group: str, event: dict[str, Any]) -> None:
+    # Caller already holds storage.write_lock. One line per structural
     # change to a group's membership -- see app.py's module docstring for
     # the two event types (new_doc, archived) and why a group-watching
     # Claude Code session tails this alongside each member doc's own
@@ -66,7 +66,7 @@ def _append_group_event(group: str, event: dict[str, Any]) -> None:
 @router.get("/api/groups")
 def list_groups():
     # Every group a doc ever referenced already has a dir (created by
-    # _append_group_event on doc creation/archive), and an explicitly
+    # append_group_event on doc creation/archive), and an explicitly
     # created-but-still-empty group (see POST /api/groups) is a dir with
     # no events.jsonl yet -- so a plain directory listing covers both.
     groups_dir = storage.DATA_DIR / "_groups"
@@ -83,14 +83,14 @@ def create_group(body: CreateGroupRequest):
     group = body.group
     if group is None or not group.strip():
         return JSONResponse(status_code=400, content={"error": "group must be a non-empty string"})
-    group = storage._slugify(group)
+    group = storage.slugify(group)
     if not group:
         return JSONResponse(status_code=400, content={"error": "group produced an empty slug"})
     try:
         group_dir = _group_dir(group)
     except ValueError:
         return JSONResponse(status_code=400, content={"error": "bad group slug"})
-    with storage._write_lock:
+    with storage.write_lock:
         group_dir.mkdir(parents=True, exist_ok=True)
     return {"group": group}
 
@@ -105,7 +105,7 @@ def listen_group(body: ListenGroupRequest):
         listeners_file = _group_listeners_file(group)
     except ValueError:
         return JSONResponse(status_code=400, content={"error": "bad group slug"})
-    with storage._write_lock:
+    with storage.write_lock:
         listeners_file.parent.mkdir(parents=True, exist_ok=True)
         listeners = []
         if listeners_file.exists():
@@ -131,12 +131,12 @@ def clear_listener(body: ClearListenerRequest):
     if doc is None or not doc:
         return JSONResponse(status_code=400, content={"error": "listeners/clear needs doc"})
     try:
-        listeners_file = storage._listeners_file(doc)
-        comments_file = storage._comments_file(doc)
+        listeners_file = storage.doc_listeners_file(doc)
+        comments_file = storage.comments_file(doc)
     except ValueError:
         return JSONResponse(status_code=400, content={"error": "bad doc slug"})
-    with storage._write_lock:
-        current = storage._read_listeners(doc)
+    with storage.write_lock:
+        current = storage.read_listeners(doc)
         if bool(agent_id):
             listeners = [entry for entry in current if entry.get("agent_id") != agent_id]
         else:
@@ -146,7 +146,7 @@ def clear_listener(body: ClearListenerRequest):
         ]
         listeners_file.write_text(json.dumps(listeners, indent=2), encoding="utf-8")
         if removed_ids:
-            shared_note = storage._shared_note_snapshot(doc)
+            shared_note = storage.shared_note_snapshot(doc)
             with comments_file.open("a", encoding="utf-8") as f:
                 for removed_id in removed_ids:
                     control_line = StopListeningLine(
@@ -154,7 +154,7 @@ def clear_listener(body: ClearListenerRequest):
                         agent_id=str(removed_id),
                         id=uuid.uuid4().hex,
                         ts=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                        template_version=storage._template_version(),
+                        template_version=storage.template_version(),
                         shared_note=shared_note,
                     )
                     f.write(control_line.model_dump_json(exclude_none=True) + "\n")

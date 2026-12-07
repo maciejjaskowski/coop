@@ -10,7 +10,7 @@ unchanged.
 ## Context
 
 A `DocTarget` (section/item/tab) already carries `implementation_status`
-(free text, agent-only, see storage.py's `_work_status_counts`): what the
+(free text, agent-only, see storage.py's `work_status_counts`): what the
 agent is doing. There was no way for an agent to separately signal "I need
 your input/decision here" — the user had asked for exactly this (grill-me
 in the "work-status" doc, 2026-11-25), and explicitly said the two things
@@ -47,19 +47,19 @@ as `implementation_status`): `awaiting_user_input: {active: bool, note: str
 - **Cleared by the browser**: `POST /api/awaiting/clear {doc, section_id}`
   (`routes_comments.py`, same module as `/api/reply`/`/api/section`/
   `/api/item`). Looks up `section_id` via the existing recursive
-  `storage._find_target` (works on any section/item/tab, not just
+  `storage.find_target` (works on any section/item/tab, not just
   top-level sections), sets `target.awaiting_user_input = None` (not
   `{"active": false, ...}` — `None` is the single "not waiting" state, same
   as the field's own default, so there's exactly one way to represent "not
   waiting" instead of two), bumps `state.version`, and writes `state.json`
-  back under `storage._write_lock` — the same direct-write shape
+  back under `storage.write_lock` — the same direct-write shape
   `/api/reply` ([0028](0028-agent-reply-via-api-endpoint.md)) already uses,
   not `/api/tags`' queued `tag_request` control line: clearing a bool is
   purely mechanical, it needs no agent interpretation, so queuing it for an
   agent to apply later would only add latency for no benefit.
 - 400 if `doc`/`section_id` missing; 404 `{"error": "unknown doc"}` /
   `{"error": "unknown section_id"}`, same convention as `/api/reply`.
-- No `storage._record_api_reply_metric` call — that call exists to record
+- No `storage.record_agent_write_metric` call — that call exists to record
   an *agent's* reply ([0031](0031-api-endpoints-record-metrics-synchronously.md)),
   and this endpoint has no `agent_id`; it's a browser action, not a reply.
 - ToC rendering (ADR TBD, frontend-owned): visually merges with the

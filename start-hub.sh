@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Start (or confirm running) the interactive-doc hub server on localhost:7010.
+# Start (or confirm running) the interactive-doc hub server on localhost:$INTERACTIVE_DOCS_PORT
+# (default 7010), e.g. INTERACTIVE_DOCS_PORT=8010 ./start-hub.sh.
 # Safe to re-run: does nothing if a server already owns the PID in hub.pid.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
-PORT=7010
+PORT="${INTERACTIVE_DOCS_PORT:-7010}"
+export INTERACTIVE_DOCS_PORT="$PORT"
 PIDFILE=hub.pid
 
 # Doc content (work content, comments, etc.) lives outside this repo by

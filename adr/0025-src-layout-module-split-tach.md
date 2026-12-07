@@ -51,13 +51,13 @@ scoped to the Python package only.
   configuration, slug/path resolution, the `state.json` read/write path
   (including the write lock), read-tracking, listener bookkeeping, and the
   doc-state computation helpers derived from a loaded doc (tag counts,
-  work-status counts, reply-id collection) (e.g. `_load_doc_state`,
-  `_save_read_ids`, `_tag_counts` today).
+  work-status counts, reply-id collection) (e.g. `load_doc_state`,
+  `save_read_ids`, `tag_counts` today).
 - `src/interactive_docs/groups.py` — everything specific to groups: their
   own file layout, their own append-only event stream
   ([0015](0015-groups-as-lightweight-event-stream.md)), and the route
   handlers for listing/creating a group and for group-scoped
-  listening/listener-clearing (e.g. `_append_group_event` today). Groups
+  listening/listener-clearing (e.g. `groups.append_group_event` today). Groups
   are a distinct enough concern (their own event stream, their own listener
   file) from per-doc storage to warrant their own module rather than
   folding into `storage.py`.

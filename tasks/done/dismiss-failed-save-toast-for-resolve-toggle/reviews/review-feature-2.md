@@ -1,0 +1,3 @@
+# Feature review round 2: dismiss-failed-save-toast-for-resolve-toggle
+
+Regression check: the rework changes one line of product code (removal of an unreachable empty-message guard in setResolveSaveError) and test code only. The single caller always passes a non-empty message, so runtime behaviour is identical. The failed-save toast still shows the message, has a localised close button (en "Dismiss", pl "Zamknij") at the required target sizes, clears on click, clears by itself at 8 s, and clears on the next Resolve click. The Resolve section action suite (20) and message catalog suite (10) pass, as do all 21 toast tests across 375, 768 and 1440 px. No regression found. Verdict: APPROVED.

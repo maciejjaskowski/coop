@@ -14,7 +14,7 @@ stand in for the agent the same way TESTING.md's wording describes.
 """
 
 from interactive_docs.models import CommentEntry, ReplyEntry
-from interactive_docs.storage import _load_doc_state, _write_doc_state
+from interactive_docs.storage import load_doc_state, write_doc_state
 
 
 def test_two_write_comment_reaction_flow(client, doc, data_dir):
@@ -28,21 +28,21 @@ def test_two_write_comment_reaction_flow(client, doc, data_dir):
     assert len(posted) == 1
 
     # Write 1: Claude Code lands the comment into state.json.
-    state = _load_doc_state(doc)
+    state = load_doc_state(doc)
     version_before = state.version
     state.sections[0].comments.append(CommentEntry(text="please review"))
     state.version += 1
-    _write_doc_state(doc, state)
+    write_doc_state(doc, state)
 
     poll_one = client.get("/api/state", params={"doc": doc}).json()
     assert poll_one["version"] == version_before + 1
     assert poll_one["sections"][0]["comments"][-1]["text"] == "please review"
 
     # Write 2: Claude Code's reaction.
-    state = _load_doc_state(doc)
+    state = load_doc_state(doc)
     state.sections[0].replies.append(ReplyEntry(text="Looks good."))
     state.version += 1
-    _write_doc_state(doc, state)
+    write_doc_state(doc, state)
 
     poll_two = client.get("/api/state", params={"doc": doc}).json()
     assert poll_two["version"] == version_before + 2

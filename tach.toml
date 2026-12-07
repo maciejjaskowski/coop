@@ -12,6 +12,14 @@ path = "interactive_docs.storage"
 depends_on = ["interactive_docs.models", "interactive_docs.token_usage"]
 
 [[modules]]
+path = "interactive_docs.public_url"
+depends_on = ["interactive_docs.storage"]
+
+[[modules]]
+path = "interactive_docs.messages"
+depends_on = ["interactive_docs.storage"]
+
+[[modules]]
 path = "interactive_docs.groups"
 depends_on = ["interactive_docs.models", "interactive_docs.storage"]
 
@@ -22,6 +30,9 @@ depends_on = [
     "interactive_docs.storage",
     "interactive_docs.groups",
     "interactive_docs.attachments",
+    "interactive_docs.hand_over",
+    "interactive_docs.messages",
+    "interactive_docs.public_url",
 ]
 
 [[modules]]
@@ -29,11 +40,24 @@ path = "interactive_docs.routes_comments"
 depends_on = ["interactive_docs.models", "interactive_docs.storage", "interactive_docs.groups"]
 
 [[modules]]
+path = "interactive_docs.hand_over"
+depends_on = [
+    "interactive_docs.agent_instructions",
+    "interactive_docs.models",
+    "interactive_docs.public_url",
+    "interactive_docs.storage",
+]
+
+[[modules]]
 path = "interactive_docs.routes_actions"
 depends_on = ["interactive_docs.models", "interactive_docs.storage", "interactive_docs.groups"]
 
 [[modules]]
 path = "interactive_docs.notes"
+depends_on = ["interactive_docs.models", "interactive_docs.storage"]
+
+[[modules]]
+path = "interactive_docs.history"
 depends_on = ["interactive_docs.models", "interactive_docs.storage"]
 
 [[modules]]
@@ -57,6 +81,14 @@ path = "interactive_docs.routes_attachments"
 depends_on = ["interactive_docs.models", "interactive_docs.attachments"]
 
 [[modules]]
+path = "interactive_docs.agent_instructions"
+depends_on = ["interactive_docs.storage"]
+
+[[modules]]
+path = "interactive_docs.routes_agent_instructions"
+depends_on = ["interactive_docs.agent_instructions"]
+
+[[modules]]
 path = "interactive_docs.app"
 depends_on = [
     "interactive_docs.models",
@@ -64,8 +96,11 @@ depends_on = [
     "interactive_docs.groups",
     "interactive_docs.routes_docs",
     "interactive_docs.routes_comments",
+    "interactive_docs.hand_over",
     "interactive_docs.routes_actions",
+    "interactive_docs.history",
     "interactive_docs.routes_notes",
     "interactive_docs.routes_tasks",
     "interactive_docs.routes_attachments",
+    "interactive_docs.routes_agent_instructions",
 ]
